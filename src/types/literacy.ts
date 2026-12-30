@@ -38,6 +38,7 @@ export type LessonPhase =
 export type PupilTier = 'targeted' | 'potential';
 
 export type TabId =
+  | 'home'
   | 'planner'
   | 'baseline'
   | 'hfw'
@@ -359,6 +360,13 @@ export interface TabDefinition {
 }
 
 export const HUB_TABS: TabDefinition[] = [
+  {
+    id: 'home',
+    label: 'Home',
+    shortLabel: 'Home',
+    audience: 'teacher',
+    description: 'Daily classroom launchpad for quick access to projector, checks, HFW flash, and running records.',
+  },
   {
     id: 'planner',
     label: 'Planner',

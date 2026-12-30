@@ -3,11 +3,13 @@ import {
   BookOpenCheck,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   Clock,
   Eye,
   EyeOff,
   Highlighter,
   KeyRound,
+  Layers,
   Lightbulb,
   Loader2,
   Pause,
@@ -26,17 +28,21 @@ import { callGeminiSafely } from '../lib/privacy';
 import {
   Group,
   HfwBand,
+  HfwCheckRecord,
+  HfwWordMark,
   HighFrequencyWord,
   LESSON_PHASES,
   LITERACY_STRANDS,
   LessonPhase,
   LessonPlan,
   LiteracyStrandName,
+  Pupil,
   QuestionItem,
   WORD_LISTS,
   WordListName,
   getStrandDefinition,
 } from '../types/literacy';
+import { HfwFlashCheckPanel } from './HfwFlashCheckPanel';
 import { HighlightedWord } from './HighlightedWord';
 import { ProjectorDeckPayload } from './HfwTab';
 import { SmartboardDoodles } from './SmartboardDoodles';
@@ -69,6 +75,19 @@ interface LessonProjectorProps {
   initialWordId?: string | null;
   onSelectDeckSource: (payload: ProjectorDeckPayload) => void;
   onGoToHfwTab: () => void;
+
+  // Pupil HFW Check integration inside HFW Flash
+  pupils?: Pupil[];
+  selectedPupilId?: string;
+  onSelectPupilId?: (pupilId: string) => void;
+  isDemoMode?: boolean;
+  onSaveHfwCheck?: (
+    pupilId: string,
+    check: HfwCheckRecord,
+    wordMarks: Record<string, HfwWordMark>,
+  ) => void;
+  onGoToBaseline?: () => void;
+  onLoadDemoMode?: () => void;
 }
 
 const TIMER_PRESETS = [
@@ -104,8 +123,16 @@ export function LessonProjector({
   initialWordId,
   onSelectDeckSource,
   onGoToHfwTab,
+  pupils = [],
+  selectedPupilId = '',
+  onSelectPupilId,
+  isDemoMode = false,
+  onSaveHfwCheck,
+  onGoToBaseline,
+  onLoadDemoMode,
 }: LessonProjectorProps) {
   const [mode, setMode] = useState<ProjectorViewMode>(initialMode);
+  const [hfwSubMode, setHfwSubMode] = useState<'practice' | 'check'>('practice');
 
   // Sync mode if caller explicitly opens Lesson Board (from Planner) or HFW Flash (from HFW Bank)
   useEffect(() => {
@@ -432,8 +459,9 @@ export function LessonProjector({
     setCurrentWordIndex(0);
   }, [deckWords.length]);
 
-  // Keyboard navigation (← / →) for both Lesson Board and HFW Flash modes
+  // Keyboard navigation (← / →) for Lesson Board and Whole-Class HFW Flash modes
   useEffect(() => {
+    if (mode === 'hfw-flash' && hfwSubMode === 'check') return;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (
@@ -458,6 +486,7 @@ export function LessonProjector({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     mode,
+    hfwSubMode,
     handleNextWord,
     handlePrevWord,
     handleNextQuestion,
@@ -1019,9 +1048,71 @@ export function LessonProjector({
           </div>
         ) : (
           /* ================================================================= */
-          /* MODE 2: HFW FLASH (EA NI First/Second/Third 100 + Sets of 10)     */
+          /* MODE 2: HFW FLASH (Whole Class Practice | Pupil HFW Check)        */
           /* ================================================================= */
           <div className="max-w-5xl mx-auto space-y-5">
+            {onSaveHfwCheck && onSelectPupilId && (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div
+                  className="inline-flex items-center p-1 bg-white/95 rounded-xl border border-amber-200/90 shadow-xs"
+                  role="group"
+                  aria-label="HFW Flash mode"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setHfwSubMode('practice')}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      hfwSubMode === 'practice'
+                        ? 'bg-[#14532D] text-white shadow-xs'
+                        : 'text-[#1E293B] hover:bg-amber-50'
+                    }`}
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    Practice Flash (Whole Class)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHfwSubMode('check')}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      hfwSubMode === 'check'
+                        ? 'bg-[#14532D] text-white shadow-xs'
+                        : 'text-[#1E293B] hover:bg-amber-50'
+                    }`}
+                  >
+                    <ClipboardCheck className="w-3.5 h-3.5" />
+                    Pupil HFW Check
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {hfwSubMode === 'check' && onSaveHfwCheck && onSelectPupilId ? (
+              <HfwFlashCheckPanel
+                words={allWords}
+                groups={groups}
+                pupils={pupils}
+                selectedPupilId={selectedPupilId}
+                onSelectPupilId={onSelectPupilId}
+                isDemoMode={isDemoMode}
+                onSaveHfwCheck={onSaveHfwCheck}
+                onSendToProjector={(payload) => {
+                  onSelectDeckSource(payload);
+                  setHfwSubMode('practice');
+                }}
+                onGoToBaseline={onGoToBaseline ?? onGoToHfwTab}
+                onLoadDemoMode={onLoadDemoMode ?? (() => {})}
+                initialList={
+                  projectorListName === 'First 100' ||
+                  projectorListName === 'Second 100' ||
+                  projectorListName === 'Third 100'
+                    ? projectorListName
+                    : 'First 100'
+                }
+                initialBand={projectorBand}
+                compactLayout
+              />
+            ) : (
+            <>
             {/* Live One-Tap Smartboard Set Selectors */}
             <div className="bg-white/90 border border-amber-200/90 rounded-2xl p-3.5 shadow-[0_6px_18px_rgba(30,41,59,0.05)] space-y-2.5">
               {/* List selector row */}
@@ -1230,6 +1321,8 @@ export function LessonProjector({
                 </p>
               </div>
             </section>
+            </>
+            )}
           </div>
         )}
       </div>

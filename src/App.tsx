@@ -12,6 +12,7 @@ import {
   HfwTabMode,
   ProjectorDeckPayload,
 } from './components/HfwTab';
+import { HomeLaunchpad } from './components/HomeLaunchpad';
 import {
   LessonProjector,
   ProjectorViewMode,
@@ -79,7 +80,7 @@ function getInitialFirstTenIds(words: HighFrequencyWord[]): string[] {
 
 export default function App() {
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>('real');
-  const [activeTab, setActiveTab] = useState<TabId>('hfw');
+  const [activeTab, setActiveTab] = useState<TabId>('home');
 
   const [hubData, setHubData] = useState<LiteracyHubData>(() =>
     loadWorkspaceData('real'),
@@ -104,12 +105,15 @@ export default function App() {
   const [selectedGroupId, setSelectedGroupId] = useState<string>(
     () => loadWorkspaceData('real').groups[0]?.id ?? '',
   );
+  const [selectedPupilId, setSelectedPupilId] = useState<string>(
+    () => loadWorkspaceData('real').pupils[0]?.id ?? '',
+  );
   const [activeProjectorPlanId, setActiveProjectorPlanId] = useState<
     string | null
   >(null);
 
-  // HFW Check-in deep-link state (when jumping from Baseline Check-in or Progress)
-  const [hfwMode, setHfwMode] = useState<HfwTabMode>('bank');
+  // HFW Check-in deep-link state (when jumping from Home, Baseline, or Progress)
+  const [hfwMode, setHfwMode] = useState<HfwTabMode>('flash');
   const [hfwCheckPupilId, setHfwCheckPupilId] = useState<string | null>(null);
   const [hfwNavNonce, setHfwNavNonce] = useState(0);
 
@@ -204,6 +208,7 @@ export default function App() {
     setWorkspaceMode(nextMode);
     setHubData(loaded);
     setSelectedGroupId(loaded.groups[0]?.id ?? '');
+    setSelectedPupilId(loaded.pupils[0]?.id ?? '');
     setActiveProjectorPlanId(loaded.lessonPlans[0]?.id ?? null);
     resetDeckToFirstTen(loaded.hfwWords);
     setToastMessage(
@@ -211,6 +216,25 @@ export default function App() {
         ? 'Demo Mode loaded — real school records are safely hidden.'
         : 'Returned to your real school workspace.',
     );
+  };
+
+  const handleSelectGroupId = (nextGroupId: string) => {
+    setSelectedGroupId(nextGroupId);
+    const matchingPupils = hubData.pupils.filter((p) => p.groupId === nextGroupId);
+    if (
+      matchingPupils.length > 0 &&
+      !matchingPupils.some((p) => p.id === selectedPupilId)
+    ) {
+      setSelectedPupilId(matchingPupils[0].id);
+    }
+  };
+
+  const handleSelectPupilId = (nextPupilId: string) => {
+    setSelectedPupilId(nextPupilId);
+    const found = hubData.pupils.find((p) => p.id === nextPupilId);
+    if (found && found.groupId && hubData.groups.some((g) => g.id === found.groupId)) {
+      setSelectedGroupId(found.groupId);
+    }
   };
 
   const handleToggleDemoMode = () => {
@@ -622,9 +646,14 @@ export default function App() {
     );
   };
 
-  const handleJumpToHfwCheck = (pupilId: string) => {
+  const handleJumpToHfwCheck = (pupilId?: string) => {
     setHfwMode('check');
-    setHfwCheckPupilId(pupilId);
+    if (pupilId) {
+      handleSelectPupilId(pupilId);
+      setHfwCheckPupilId(pupilId);
+    } else if (selectedPupilId) {
+      setHfwCheckPupilId(selectedPupilId);
+    }
     setHfwNavNonce((n) => n + 1);
     setActiveTab('hfw');
   };
@@ -796,6 +825,12 @@ export default function App() {
           setActiveTab(tab);
         }}
         workspaceMode={workspaceMode}
+        groups={hubData.groups}
+        pupils={hubData.pupils}
+        selectedGroupId={selectedGroupId}
+        selectedPupilId={selectedPupilId}
+        onSelectGroupId={handleSelectGroupId}
+        onSelectPupilId={handleSelectPupilId}
         onToggleDemoMode={handleToggleDemoMode}
         onExitDemoMode={() => switchMode('real')}
         onOpenWhatsNew={() => setIsWhatsNewOpen(true)}
@@ -808,12 +843,32 @@ export default function App() {
       />
 
       <main className="flex-1">
-        {activeTab === 'planner' ? (
+        {activeTab === 'home' ? (
+          <HomeLaunchpad
+            groups={hubData.groups}
+            pupils={hubData.pupils}
+            runningRecords={hubData.runningRecords ?? []}
+            activeGroupId={selectedGroupId}
+            activePupilId={selectedPupilId}
+            isDemoMode={workspaceMode === 'demo'}
+            onSelectGroupId={handleSelectGroupId}
+            onSelectPupilId={handleSelectPupilId}
+            onStartLessonProjector={() => {
+              setProjectorViewMode('lesson-board');
+              setActiveTab('projector');
+            }}
+            onOpenBaselineChecks={() => setActiveTab('baseline')}
+            onStartHfwFlashCheck={(pupilId) => handleJumpToHfwCheck(pupilId)}
+            onOpenRunningRecord={() => setActiveTab('running-record')}
+            onNavigateTab={(tab) => setActiveTab(tab)}
+            onLoadDemoMode={() => switchMode('demo')}
+          />
+        ) : activeTab === 'planner' ? (
           <Planner
             groups={hubData.groups}
             lessonPlans={hubData.lessonPlans}
             selectedGroupId={selectedGroupId}
-            onSelectGroupId={setSelectedGroupId}
+            onSelectGroupId={handleSelectGroupId}
             apiKey={apiKey}
             isDemoMode={workspaceMode === 'demo'}
             onOpenApiKeyModal={() => setIsApiKeyModalOpen(true)}
@@ -842,6 +897,8 @@ export default function App() {
             words={hubData.hfwWords}
             groups={hubData.groups}
             pupils={hubData.pupils}
+            selectedPupilId={selectedPupilId}
+            onSelectPupilId={handleSelectPupilId}
             isDemoMode={workspaceMode === 'demo'}
             initialMode={hfwMode}
             preselectedPupilId={hfwCheckPupilId}
@@ -868,7 +925,7 @@ export default function App() {
             groups={hubData.groups}
             lessonPlans={hubData.lessonPlans}
             selectedGroupId={selectedGroupId}
-            onSelectGroupId={setSelectedGroupId}
+            onSelectGroupId={handleSelectGroupId}
             activePlanId={activeProjectorPlanId}
             onSelectPlanId={setActiveProjectorPlanId}
             initialMode={projectorViewMode}
@@ -884,6 +941,13 @@ export default function App() {
             initialWordId={projectorStartWordId}
             onSelectDeckSource={handleSelectDeckSource}
             onGoToHfwTab={() => setActiveTab('hfw')}
+            pupils={hubData.pupils}
+            selectedPupilId={selectedPupilId}
+            onSelectPupilId={handleSelectPupilId}
+            isDemoMode={workspaceMode === 'demo'}
+            onSaveHfwCheck={handleSaveHfwCheck}
+            onGoToBaseline={() => setActiveTab('baseline')}
+            onLoadDemoMode={() => switchMode('demo')}
           />
         ) : activeTab === 'kiosk' ? (
           <PupilKiosk
