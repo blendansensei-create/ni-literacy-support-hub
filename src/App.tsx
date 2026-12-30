@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ApiKeyModal } from './components/ApiKeyModal';
+import { AppLockScreen } from './components/AppLockScreen';
 import { BackupsPrivacyModal } from './components/BackupsPrivacyModal';
 import {
   BaselineCheckin,
@@ -31,21 +32,27 @@ import {
   clearStoredApiKey,
   getLastSeenVersion,
   getStoredApiKey,
+  getStoredAppPin,
   getStoredKioskPin,
+  isAppSessionUnlocked,
   isUsingDefaultKioskPin,
   loadWorkspaceData,
   normalizeHubData,
   saveSeenVersion,
   saveStoredApiKey,
+  saveStoredAppPin,
   saveStoredKioskPin,
   saveWorkspaceData,
+  setAppSessionUnlocked,
 } from './lib/storage';
 import {
   Group,
   HfwBand,
   HighFrequencyWord,
+  InAppBaselineResult,
   LessonPlan,
   LiteracyHubData,
+  MonthlyCheckinResult,
   Pupil,
   PupilCheckIn,
   QuestionItem,
@@ -94,7 +101,11 @@ export default function App() {
     string | null
   >(null);
 
-  // Modals, local API key, and Kiosk PIN lock
+  // Modals, local API key, Hub Entry Passcode, and Kiosk PIN lock
+  const [appPin, setAppPin] = useState<string>(() => getStoredAppPin());
+  const [isAppUnlocked, setIsAppUnlocked] = useState<boolean>(() =>
+    isAppSessionUnlocked(),
+  );
   const [apiKey, setApiKey] = useState<string>(() => getStoredApiKey());
   const [isApiKeyModalOpen, setIsApiKeyModalOpen] = useState(false);
   const [isBackupsModalOpen, setIsBackupsModalOpen] = useState(false);
@@ -501,6 +512,68 @@ export default function App() {
     );
   };
 
+  const handleSaveInAppBaseline = (
+    pupilId: string,
+    result: InAppBaselineResult,
+    applySuggestedStrandsAndTier: boolean,
+  ) => {
+    const targetPupil = hubData.pupils.find((p) => p.id === pupilId);
+    setHubData((prev) => ({
+      ...prev,
+      pupils: prev.pupils.map((pupil) => {
+        if (pupil.id !== pupilId) return pupil;
+        const nextWeakStrands =
+          applySuggestedStrandsAndTier && result.suggestedWeakStrands.length > 0
+            ? Array.from(
+                new Set([
+                  ...pupil.weakStrands,
+                  ...result.suggestedWeakStrands,
+                ]),
+              )
+            : pupil.weakStrands;
+        const nextTier = applySuggestedStrandsAndTier
+          ? result.suggestedTier === 'Targeted Support'
+            ? 'targeted'
+            : 'potential'
+          : pupil.tier;
+
+        return {
+          ...pupil,
+          // Preserve existing PTE SAS & Stanine untouched
+          inAppBaseline: result,
+          weakStrands: nextWeakStrands,
+          tier: nextTier,
+        };
+      }),
+    }));
+
+    setToastMessage(
+      `Saved In-App Baseline for ${targetPupil?.name ?? 'pupil'} (${result.totalScore}/${result.totalQuestions} · ${result.percentScore}%).`,
+    );
+  };
+
+  const handleSaveMonthlyCheckin = (
+    pupilId: string,
+    result: MonthlyCheckinResult,
+  ) => {
+    const targetPupil = hubData.pupils.find((p) => p.id === pupilId);
+    setHubData((prev) => ({
+      ...prev,
+      pupils: prev.pupils.map((pupil) => {
+        if (pupil.id !== pupilId) return pupil;
+        return {
+          ...pupil,
+          // Append chronologically so previous months & baselines are never overwritten
+          monthlyCheckins: [...(pupil.monthlyCheckins ?? []), result],
+        };
+      }),
+    }));
+
+    setToastMessage(
+      `Saved ${result.monthLabel} Check-in for ${targetPupil?.name ?? 'pupil'} (${result.totalScore}/${result.totalQuestions} · ${result.totalPercent}%).`,
+    );
+  };
+
   const handleSaveLessonPlan = (plan: LessonPlan) => {
     setHubData((prev) => {
       const exists = prev.lessonPlans.some((p) => p.id === plan.id);
@@ -607,7 +680,34 @@ export default function App() {
     setToastMessage('Deleted saved term report draft.');
   };
 
+  const handleVerifyAppPasscode = (attempt: string): boolean => {
+    if (attempt.trim() !== appPin) return false;
+    setAppSessionUnlocked(true);
+    setIsAppUnlocked(true);
+    return true;
+  };
+
+  const handleLockApp = () => {
+    setAppSessionUnlocked(false);
+    setIsAppUnlocked(false);
+    setIsKioskLocked(false);
+  };
+
+  const handleUpdateAppPin = (newPin: string): boolean => {
+    const saved = saveStoredAppPin(newPin);
+    if (saved) {
+      setAppPin(newPin.trim());
+      setToastMessage('Hub Entry Passcode updated.');
+    }
+    return saved;
+  };
+
   const isPupilView = activeTab === 'projector' || activeTab === 'kiosk';
+
+  // Gate entry to the hub behind the calm St Kieran's passcode lock screen until unlocked
+  if (!isAppUnlocked) {
+    return <AppLockScreen onVerifyPasscode={handleVerifyAppPasscode} />;
+  }
 
   // When PIN-locked Kiosk Mode is active, render ONLY the offline Pupil Kiosk
   if (isKioskLocked) {
@@ -646,6 +746,7 @@ export default function App() {
         onOpenWhatsNew={() => setIsWhatsNewOpen(true)}
         onOpenApiKey={() => setIsApiKeyModalOpen(true)}
         onOpenBackupsPrivacy={() => setIsBackupsModalOpen(true)}
+        onLockApp={handleLockApp}
         hasApiKey={Boolean(apiKey)}
         hasLinkedBackupFile={Boolean(linkedFileHandle)}
         projectorDeckCount={projectorDeckIds.length}
@@ -676,6 +777,8 @@ export default function App() {
             onUpdatePupil={handleUpdatePupil}
             onDeletePupil={handleDeletePupil}
             onBulkImport={handleBulkImportBaselines}
+            onSaveInAppBaseline={handleSaveInAppBaseline}
+            onSaveMonthlyCheckin={handleSaveMonthlyCheckin}
             onLoadDemoMode={() => switchMode('demo')}
           />
         ) : activeTab === 'hfw' ? (
@@ -792,6 +895,8 @@ export default function App() {
         onLinkBackupFile={handleLinkBackupFile}
         onSaveNowToLinkedFile={handleSaveNowToLinkedFile}
         onUnlinkBackupFile={handleUnlinkBackupFile}
+        currentAppPin={appPin}
+        onUpdateAppPin={handleUpdateAppPin}
         currentKioskPin={kioskPin}
         onUpdateKioskPin={handleUpdateKioskPin}
       />

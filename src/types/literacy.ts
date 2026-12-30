@@ -182,17 +182,57 @@ export interface PupilCheckIn {
   note?: string;
 }
 
+export type QuickCheckSuggestedTier =
+  | 'Targeted Support'
+  | 'Capable / Below Potential'
+  | 'On Track';
+
+export interface InAppBaselineResult {
+  date: string;
+  yearGroup: YearGroup;
+  readingScore: number;
+  readingTotal: number;
+  gpsScore: number;
+  gpsTotal: number;
+  totalScore: number;
+  totalQuestions: number;
+  percentScore: number;
+  suggestedWeakStrands: LiteracyStrandName[];
+  suggestedTier: QuickCheckSuggestedTier;
+}
+
+export type MonthlyCheckinSetKey = 'A' | 'B' | 'C';
+
+export interface MonthlyCheckinResult {
+  id: string;
+  date: string;
+  monthLabel: string;
+  yearGroup: YearGroup;
+  setId: string;
+  setKey: MonthlyCheckinSetKey;
+  readingScore: number;
+  readingTotal: number;
+  gpsScore: number;
+  gpsTotal: number;
+  totalScore: number;
+  totalQuestions: number;
+  totalPercent: number;
+  flaggedStrands: LiteracyStrandName[];
+}
+
 export interface Pupil {
   id: string;
   code: string;
   name: string;
   groupId: string;
-  sas: number;
-  stanine: number;
+  sas?: number;
+  stanine?: number;
   weakStrands: LiteracyStrandName[];
   checkIns: PupilCheckIn[];
   tier: PupilTier;
   hfwProgress?: Record<string, HfwMasteryStatus>;
+  inAppBaseline?: InAppBaselineResult;
+  monthlyCheckins?: MonthlyCheckinResult[];
 }
 
 export interface HighFrequencyWord {

@@ -2,6 +2,7 @@ import {
   BookOpen,
   FlaskConical,
   KeyRound,
+  Lock,
   MonitorPlay,
   ShieldCheck,
   Sparkles,
@@ -18,6 +19,7 @@ interface HeaderProps {
   onOpenWhatsNew: () => void;
   onOpenApiKey: () => void;
   onOpenBackupsPrivacy: () => void;
+  onLockApp: () => void;
   hasApiKey: boolean;
   hasLinkedBackupFile: boolean;
   projectorDeckCount: number;
@@ -32,6 +34,7 @@ export function Header({
   onOpenWhatsNew,
   onOpenApiKey,
   onOpenBackupsPrivacy,
+  onLockApp,
   hasApiKey,
   hasLinkedBackupFile,
   projectorDeckCount,
@@ -175,6 +178,21 @@ export function Header({
             >
               <FlaskConical className="w-3.5 h-3.5 shrink-0" />
               <span>{isDemo ? 'Exit Demo' : 'Load Demo Data'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onLockApp}
+              aria-label="Lock NI Literacy Support Hub"
+              title="Lock Hub immediately"
+              className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 ${
+                isPupilView
+                  ? 'bg-white text-slate-700 border border-amber-200 hover:bg-amber-50 focus-visible:ring-emerald-600'
+                  : 'bg-white/10 text-white border border-white/20 hover:bg-white/20 focus-visible:ring-white'
+              }`}
+            >
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Lock</span>
             </button>
           </div>
         </div>

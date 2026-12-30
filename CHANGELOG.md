@@ -18,6 +18,7 @@ All notable updates to the **NI Literacy Support Hub** for St Kieran’s Primary
 - **Pupil Check-In Kiosk**: 100% offline, PIN-locked tablet check-in screen where pupils tap their anonymous code, pick a literacy strand, rate confidence, and practise a focus word without ever accessing teacher tools.
 
 ### UK GDPR Privacy, Backups & Demo Mode
+- **Entry Passcode Lock Screen**: Calm St Kieran’s entry screen protects the hub on shared laptops (default passcode: `112233`, configurable inside **Backups & Privacy**). Unlocking persists for the current browser session, locks automatically when the browser closes, and can be triggered immediately using the **Lock** button in the top header.
 - **PII Anonymisation Shield**: Automatically strips real pupil names into anonymous codes (e.g. `Pupil A1`) before any optional Gemini (`gemini-3.5-flash-lite`) call and restores names strictly locally.
 - **Backups & Privacy**: Plain JSON and AES-GCM passphrase-encrypted backup export/import plus File System Access API local auto-save (for OneDrive – C2k folders).
 - **Load Demo Data**: Isolated 4-group P4–P7 safe-to-share sandbox stored separately from real school records, with a persistent **Demo Mode Active — Safe to Share** banner and one-click **Exit Demo**.

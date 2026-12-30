@@ -64,9 +64,9 @@ const GUIDE_SECTIONS: Array<{
           '100% offline PIN-locked tablet check-in using anonymous codes so pupils can rate confidence and practise focus words safely.',
       },
       {
-        where: 'Backups & Privacy / Load Demo Data',
+        where: 'Backups & Privacy / Load Demo Data / Lock',
         detail:
-          'Use "Backups & Privacy" in the top bar for AES-GCM encrypted backups or C2k/OneDrive auto-save, and "Load Demo Data" to explore 4 P4–P7 demo groups without touching real records.',
+          'Use "Backups & Privacy" in the top bar for AES-GCM encrypted backups, C2k/OneDrive auto-save, or changing the Hub entry passcode (default: 112233). Use "Load Demo Data" to explore 4 P4–P7 demo groups safely, or tap "Lock" anytime to lock the hub immediately.',
       },
     ],
   },

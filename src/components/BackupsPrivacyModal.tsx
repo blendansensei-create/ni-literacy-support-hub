@@ -21,7 +21,12 @@ import {
   isFileSystemAccessSupported,
   parsePlainJsonBackup,
 } from '../lib/backup';
-import { DEFAULT_KIOSK_PIN, TARGET_GEMINI_MODEL, WorkspaceMode } from '../lib/storage';
+import {
+  DEFAULT_APP_PIN,
+  DEFAULT_KIOSK_PIN,
+  TARGET_GEMINI_MODEL,
+  WorkspaceMode,
+} from '../lib/storage';
 import { LiteracyHubData } from '../types/literacy';
 
 interface BackupsPrivacyModalProps {
@@ -36,6 +41,8 @@ interface BackupsPrivacyModalProps {
   onLinkBackupFile: () => Promise<void>;
   onSaveNowToLinkedFile: () => Promise<void>;
   onUnlinkBackupFile: () => void;
+  currentAppPin: string;
+  onUpdateAppPin: (newPin: string) => boolean;
   currentKioskPin: string;
   onUpdateKioskPin: (newPin: string) => boolean;
 }
@@ -52,6 +59,8 @@ export function BackupsPrivacyModal({
   onLinkBackupFile,
   onSaveNowToLinkedFile,
   onUnlinkBackupFile,
+  currentAppPin,
+  onUpdateAppPin,
   currentKioskPin,
   onUpdateKioskPin,
 }: BackupsPrivacyModalProps) {
@@ -59,6 +68,13 @@ export function BackupsPrivacyModal({
   const [showPassphrase, setShowPassphrase] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+
+  // Hub Entry Passcode update state
+  const [appPinDraft, setAppPinDraft] = useState('');
+  const [appPinFeedback, setAppPinFeedback] = useState<{
     type: 'success' | 'error';
     message: string;
   } | null>(null);
@@ -76,9 +92,11 @@ export function BackupsPrivacyModal({
   useEffect(() => {
     if (isOpen) {
       setFeedback(null);
+      setAppPinFeedback(null);
       setPinFeedback(null);
       setPassphrase('');
       setShowPassphrase(false);
+      setAppPinDraft('');
       setPinDraft('');
     }
   }, [isOpen]);
@@ -210,6 +228,31 @@ export function BackupsPrivacyModal({
       });
     } finally {
       setBusyAction(null);
+    }
+  };
+
+  const handleAppPinSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    const cleaned = appPinDraft.trim();
+    if (cleaned.length < 4 || cleaned.length > 20) {
+      setAppPinFeedback({
+        type: 'error',
+        message: 'Entry passcode must be 4 to 20 characters.',
+      });
+      return;
+    }
+    const ok = onUpdateAppPin(cleaned);
+    if (ok) {
+      setAppPinDraft('');
+      setAppPinFeedback({
+        type: 'success',
+        message: 'Hub Entry Passcode updated in this browser.',
+      });
+    } else {
+      setAppPinFeedback({
+        type: 'error',
+        message: 'Could not save passcode. Please use 4 to 20 characters.',
+      });
     }
   };
 
@@ -501,7 +544,68 @@ export function BackupsPrivacyModal({
 
           <hr className="border-slate-200" />
 
-          {/* Section 4: Teacher Kiosk PIN */}
+          {/* Section 4: Hub Entry Passcode */}
+          <section className="space-y-3">
+            <div>
+              <h3 className="font-display text-base font-bold text-slate-900">
+                Hub Entry Passcode
+              </h3>
+              <p className="text-xs text-slate-600 mt-0.5">
+                Protects entry to the NI Literacy Support Hub on shared school laptops.
+                Closing the browser locks the hub automatically. Current status:{' '}
+                <span className="font-medium text-slate-800">
+                  {currentAppPin === DEFAULT_APP_PIN
+                    ? `Default passcode (${DEFAULT_APP_PIN})`
+                    : 'Custom passcode saved locally'}
+                </span>
+                .
+              </p>
+            </div>
+
+            <form
+              onSubmit={handleAppPinSubmit}
+              className="flex flex-wrap items-center gap-2.5"
+            >
+              <div className="relative">
+                <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="password"
+                  maxLength={20}
+                  value={appPinDraft}
+                  onChange={(e) => {
+                    setAppPinDraft(e.target.value);
+                    if (appPinFeedback) setAppPinFeedback(null);
+                  }}
+                  placeholder="New passcode (4+ chars)"
+                  aria-label="New Hub Entry Passcode"
+                  className="pl-8 pr-3 py-2 text-sm font-mono-tabular bg-slate-50 border border-slate-300 rounded-lg text-slate-900 w-52 focus:outline-none focus:ring-2 focus:ring-[#166534] focus:border-[#166534] focus:bg-white"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={appPinDraft.trim().length < 4}
+                className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#14532D] text-white hover:bg-[#166534] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              >
+                Update Passcode
+              </button>
+            </form>
+
+            {appPinFeedback && (
+              <p
+                className={`text-xs font-medium ${
+                  appPinFeedback.type === 'success'
+                    ? 'text-emerald-700'
+                    : 'text-rose-700'
+                }`}
+              >
+                {appPinFeedback.message}
+              </p>
+            )}
+          </section>
+
+          <hr className="border-slate-200" />
+
+          {/* Section 5: Teacher Kiosk PIN */}
           <section className="space-y-3">
             <div>
               <h3 className="font-display text-base font-bold text-slate-900">

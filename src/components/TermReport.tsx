@@ -246,6 +246,11 @@ export function TermReport({
         `- Pupil: ${selectedPupil.name} (${selectedGroup?.yearGroup ?? 'P5'}, ${selectedGroup?.name ?? 'Literacy Support'})`,
         `- Support Tier: ${selectedPupil.tier === 'targeted' ? 'Targeted Literacy Support' : 'Capable / Extending Potential'}`,
         `- Focus Literacy Strands: ${selectedPupil.weakStrands.join(', ') || 'General Literacy'}`,
+        ...(selectedPupil.inAppBaseline
+          ? [
+              `- In-App Literacy Baseline Quick-Check (${selectedPupil.inAppBaseline.yearGroup}): ${selectedPupil.inAppBaseline.totalScore}/${selectedPupil.inAppBaseline.totalQuestions} (${selectedPupil.inAppBaseline.percentScore}% — Reading ${selectedPupil.inAppBaseline.readingScore}/${selectedPupil.inAppBaseline.readingTotal}, GPS ${selectedPupil.inAppBaseline.gpsScore}/${selectedPupil.inAppBaseline.gpsTotal}).`,
+            ]
+          : []),
         `- High-Frequency Words progress: ${hfwSummary.mastered} mastered, ${hfwSummary.recognises} recognised, ${hfwSummary.learning} currently learning${hfwSummary.sampleMastered.length > 0 ? ` (e.g. ${hfwSummary.sampleMastered.slice(0, 5).join(', ')})` : ''}.`,
         `- ${runningRecordLine}`,
         '- Recent session observations:',
@@ -392,7 +397,12 @@ export function TermReport({
                         >
                           {inGroup.map((p) => (
                             <option key={p.id} value={p.id}>
-                              {p.name} ({p.code}) — SAS {p.sas}
+                              {p.name} ({p.code}) —{' '}
+                              {typeof p.sas === 'number'
+                                ? `SAS ${p.sas}`
+                                : p.inAppBaseline
+                                  ? `Quick-Check ${p.inAppBaseline.percentScore}%`
+                                  : 'No PTE yet'}
                             </option>
                           ))}
                         </optgroup>
@@ -475,27 +485,51 @@ export function TermReport({
                 </div>
 
                 {/* PTE Baseline */}
-                <div className="grid grid-cols-3 gap-3 pb-4 border-b border-slate-100 font-mono-tabular">
-                  <div>
-                    <p className="text-[11px] font-sans text-slate-500">PTE SAS</p>
-                    <p className="mt-0.5 text-lg font-bold text-[#1E293B]">
-                      {selectedPupil.sas}
-                    </p>
+                <div className="space-y-3 pb-4 border-b border-slate-100">
+                  <div className="grid grid-cols-3 gap-3 font-mono-tabular">
+                    <div>
+                      <p className="text-[11px] font-sans text-slate-500">PTE SAS</p>
+                      <p className="mt-0.5 text-lg font-bold text-[#1E293B]">
+                        {typeof selectedPupil.sas === 'number' ? selectedPupil.sas : '—'}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-sans text-slate-500">Stanine</p>
+                      <p className="mt-0.5 text-lg font-bold text-[#1E293B]">
+                        {typeof selectedPupil.stanine === 'number' ? (
+                          <>
+                            {selectedPupil.stanine}
+                            <span className="text-xs font-normal text-slate-400">/9</span>
+                          </>
+                        ) : (
+                          '—'
+                        )}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-sans text-slate-500">HFW Mastered</p>
+                      <p className="mt-0.5 text-lg font-bold text-[#14532D]">
+                        {hfwSummary.mastered}
+                        <span className="text-xs font-normal text-slate-400">/300</span>
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-[11px] font-sans text-slate-500">Stanine</p>
-                    <p className="mt-0.5 text-lg font-bold text-[#1E293B]">
-                      {selectedPupil.stanine}
-                      <span className="text-xs font-normal text-slate-400">/9</span>
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] font-sans text-slate-500">HFW Mastered</p>
-                    <p className="mt-0.5 text-lg font-bold text-[#14532D]">
-                      {hfwSummary.mastered}
-                      <span className="text-xs font-normal text-slate-400">/300</span>
-                    </p>
-                  </div>
+                  {selectedPupil.inAppBaseline && (
+                    <div className="rounded-xl bg-[#FFFBEB] border border-amber-200/90 px-3 py-2 text-xs text-slate-700">
+                      <span className="font-semibold text-amber-950">
+                        In-App Baseline ({selectedPupil.inAppBaseline.yearGroup}):
+                      </span>{' '}
+                      <span className="font-mono-tabular font-bold text-[#1E293B]">
+                        {selectedPupil.inAppBaseline.totalScore}/
+                        {selectedPupil.inAppBaseline.totalQuestions} (
+                        {selectedPupil.inAppBaseline.percentScore}%)
+                      </span>{' '}
+                      · Reading {selectedPupil.inAppBaseline.readingScore}/
+                      {selectedPupil.inAppBaseline.readingTotal} · GPS{' '}
+                      {selectedPupil.inAppBaseline.gpsScore}/
+                      {selectedPupil.inAppBaseline.gpsTotal}
+                    </div>
+                  )}
                 </div>
 
                 {/* Weak Strands */}

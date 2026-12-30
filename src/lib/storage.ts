@@ -16,11 +16,17 @@ export const STORAGE_KEYS = {
   API_KEY: 'st_kierans_literacy_api_key',
   VERSION: 'st_kierans_literacy_version',
   KIOSK_PIN: 'st_kierans_literacy_kiosk_pin',
+  APP_PIN: 'st_kierans_literacy_app_pin',
+} as const;
+
+export const SESSION_KEYS = {
+  UNLOCKED: 'st_kierans_literacy_unlocked',
 } as const;
 
 export const APP_VERSION = '1.0.0';
 export const TARGET_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 export const DEFAULT_KIOSK_PIN = '1234';
+export const DEFAULT_APP_PIN = '112233';
 
 export type WorkspaceMode = 'real' | 'demo';
 
@@ -214,4 +220,41 @@ export function saveStoredKioskPin(pin: string): boolean {
   }
   safeSetItem(STORAGE_KEYS.KIOSK_PIN, cleaned);
   return true;
+}
+
+export function getStoredAppPin(): string {
+  const saved = safeGetItem(STORAGE_KEYS.APP_PIN);
+  if (saved && saved.trim().length >= 4) {
+    return saved.trim();
+  }
+  return DEFAULT_APP_PIN;
+}
+
+export function saveStoredAppPin(pin: string): boolean {
+  const cleaned = pin.trim();
+  if (cleaned.length < 4 || cleaned.length > 20) {
+    return false;
+  }
+  safeSetItem(STORAGE_KEYS.APP_PIN, cleaned);
+  return true;
+}
+
+export function isAppSessionUnlocked(): boolean {
+  try {
+    return window.sessionStorage.getItem(SESSION_KEYS.UNLOCKED) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function setAppSessionUnlocked(unlocked: boolean): void {
+  try {
+    if (unlocked) {
+      window.sessionStorage.setItem(SESSION_KEYS.UNLOCKED, 'true');
+    } else {
+      window.sessionStorage.removeItem(SESSION_KEYS.UNLOCKED);
+    }
+  } catch {
+    // Ignore sessionStorage errors gracefully
+  }
 }

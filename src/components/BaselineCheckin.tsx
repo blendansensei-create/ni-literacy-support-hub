@@ -1,7 +1,11 @@
 import { ChangeEvent, FormEvent, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  BookOpenCheck,
+  Calendar,
   Check,
+  ChevronDown,
+  ChevronUp,
   ClipboardCheck,
   Download,
   FileSpreadsheet,
@@ -17,13 +21,17 @@ import {
 } from 'lucide-react';
 import {
   Group,
+  InAppBaselineResult,
   LITERACY_STRANDS,
   LiteracyStrandName,
+  MonthlyCheckinResult,
   Pupil,
   PupilTier,
   YearGroup,
   getStrandDefinition,
 } from '../types/literacy';
+import { BaselineTestModal } from './BaselineTestModal';
+import { MonthlyCheckinModal } from './MonthlyCheckinModal';
 
 export interface BulkBaselineImportItem {
   pupil: Omit<Pupil, 'id'>;
@@ -39,6 +47,12 @@ interface BaselineCheckinProps {
   onUpdatePupil: (pupil: Pupil, newGroup?: Omit<Group, 'id'>) => void;
   onDeletePupil: (pupilId: string) => void;
   onBulkImport: (items: BulkBaselineImportItem[]) => void;
+  onSaveInAppBaseline: (
+    pupilId: string,
+    result: InAppBaselineResult,
+    applySuggestedStrandsAndTier: boolean,
+  ) => void;
+  onSaveMonthlyCheckin: (pupilId: string, result: MonthlyCheckinResult) => void;
   onLoadDemoMode: () => void;
 }
 
@@ -452,6 +466,8 @@ export function BaselineCheckin({
   onUpdatePupil,
   onDeletePupil,
   onBulkImport,
+  onSaveInAppBaseline,
+  onSaveMonthlyCheckin,
   onLoadDemoMode,
 }: BaselineCheckinProps) {
   const [selectedGroupId, setSelectedGroupId] = useState<string>('all');
@@ -461,6 +477,15 @@ export function BaselineCheckin({
   const [editingPupil, setEditingPupil] = useState<Pupil | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
+  const [quickCheckOpen, setQuickCheckOpen] = useState(false);
+  const [quickCheckPupil, setQuickCheckPupil] = useState<Pupil | null>(null);
+  const [monthlyCheckinOpen, setMonthlyCheckinOpen] = useState(false);
+  const [monthlyCheckinPupil, setMonthlyCheckinPupil] = useState<Pupil | null>(
+    null,
+  );
+  const [expandedMonthlyHistory, setExpandedMonthlyHistory] = useState<
+    Record<string, boolean>
+  >({});
 
   const groupMap = useMemo(() => {
     const map = new Map<string, Group>();
@@ -499,13 +524,26 @@ export function BaselineCheckin({
     const total = groupPupils.length;
     const targeted = groupPupils.filter((p) => p.tier === 'targeted').length;
     const potential = groupPupils.filter((p) => p.tier === 'potential').length;
+    const sasPupils = groupPupils.filter(
+      (p): p is Pupil & { sas: number } =>
+        typeof p.sas === 'number' && Number.isFinite(p.sas) && p.sas > 0,
+    );
     const avgSas =
-      total > 0
+      sasPupils.length > 0
         ? Math.round(
-            (groupPupils.reduce((sum, p) => sum + p.sas, 0) / total) * 10,
+            (sasPupils.reduce((sum, p) => sum + p.sas, 0) / sasPupils.length) *
+              10,
           ) / 10
         : null;
-    return { total, targeted, potential, avgSas };
+    const quickCheckCount = groupPupils.filter((p) => Boolean(p.inAppBaseline)).length;
+    return {
+      total,
+      targeted,
+      potential,
+      avgSas,
+      sasCount: sasPupils.length,
+      quickCheckCount,
+    };
   }, [groupPupils]);
 
   const pupilCountsByGroup = useMemo(() => {
@@ -516,24 +554,60 @@ export function BaselineCheckin({
     return counts;
   }, [pupils]);
 
+  const openQuickCheckFor = (pupil: Pupil | null) => {
+    setQuickCheckPupil(pupil);
+    setQuickCheckOpen(true);
+  };
+
+  const openMonthlyCheckinFor = (pupil: Pupil | null) => {
+    setMonthlyCheckinPupil(pupil);
+    setMonthlyCheckinOpen(true);
+  };
+
+  const toggleMonthlyHistory = (pupilId: string) => {
+    setExpandedMonthlyHistory((prev) => ({
+      ...prev,
+      [pupilId]: !prev[pupilId],
+    }));
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
       {/* Header Row */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-[#166534]">
-            GL Assessment PTE · NI CCEA Literacy Strands
+            GL Assessment PTE · In-App Quick-Check · Monthly Tracking
           </p>
           <h2 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#1E293B]">
             Baseline Check-in
           </h2>
           <p className="mt-1 text-sm text-slate-600 max-w-2xl">
             Manage Standard Age Scores (SAS), stanines, intervention tiers, and priority weak
-            strands across P4–P7 support groups.
+            strands across P4–P7 support groups — or run offline Baseline &amp; Monthly
+            Check-ins.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            disabled={pupils.length === 0}
+            onClick={() => openQuickCheckFor(null)}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-[#FEF9E7] text-amber-950 border border-amber-300 hover:bg-amber-100/90 disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          >
+            <BookOpenCheck className="w-4 h-4 text-amber-700" />
+            Start Baseline Quick-Check
+          </button>
+          <button
+            type="button"
+            disabled={pupils.length === 0}
+            onClick={() => openMonthlyCheckinFor(null)}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-50 text-[#14532D] border border-emerald-200 hover:bg-emerald-100/90 disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          >
+            <Calendar className="w-4 h-4 text-[#166534]" />
+            Monthly Check-in
+          </button>
           <button
             type="button"
             onClick={() => setIsBulkModalOpen(true)}
@@ -666,14 +740,16 @@ export function BaselineCheckin({
           </div>
 
           <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-4 py-3">
-            <p className="text-xs font-sans font-medium text-slate-500">Average SAS</p>
+            <p className="text-xs font-sans font-medium text-slate-500">Average PTE SAS</p>
             <p className="mt-1 font-display text-2xl font-bold text-[#1E293B]">
               {stats.avgSas !== null ? stats.avgSas.toFixed(1) : '—'}
             </p>
             <p className="mt-0.5 text-[11px] font-sans text-slate-500">
               {stats.avgSas !== null
-                ? `Mean Stanine ~${estimateStanineFromSas(Math.round(stats.avgSas))}`
-                : 'No baselines entered yet'}
+                ? `Mean Stanine ~${estimateStanineFromSas(Math.round(stats.avgSas))} · ${stats.sasCount} with PTE`
+                : stats.quickCheckCount > 0
+                  ? `${stats.quickCheckCount} Quick-Check completed`
+                  : 'No PTE SAS entered yet'}
             </p>
           </div>
         </div>
@@ -790,7 +866,7 @@ export function BaselineCheckin({
                         PTE SAS Score
                       </p>
                       <p className="mt-0.5 text-lg font-bold text-[#1E293B]">
-                        {pupil.sas}
+                        {typeof pupil.sas === 'number' ? pupil.sas : '—'}
                       </p>
                     </div>
                     <div className="border-l border-slate-100 pl-3">
@@ -798,11 +874,117 @@ export function BaselineCheckin({
                         Stanine
                       </p>
                       <p className="mt-0.5 text-lg font-bold text-[#1E293B]">
-                        {pupil.stanine}
-                        <span className="text-xs font-normal text-slate-400"> / 9</span>
+                        {typeof pupil.stanine === 'number' ? (
+                          <>
+                            {pupil.stanine}
+                            <span className="text-xs font-normal text-slate-400">
+                              {' '}
+                              / 9
+                            </span>
+                          </>
+                        ) : (
+                          '—'
+                        )}
                       </p>
                     </div>
                   </div>
+
+                  {/* In-App Baseline Quick-Check Badge (shown whenever completed) */}
+                  {pupil.inAppBaseline && (
+                    <div className="rounded-xl bg-[#FFFBEB] border border-amber-200/90 px-3 py-2.5 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-950 border border-amber-300/80">
+                            <BookOpenCheck className="w-3 h-3 text-amber-700" />
+                            In-App Baseline
+                          </span>
+                          <span className="text-xs font-mono-tabular font-bold text-[#1E293B]">
+                            Quick-Check: {pupil.inAppBaseline.totalScore}/
+                            {pupil.inAppBaseline.totalQuestions} (
+                            {pupil.inAppBaseline.percentScore}%)
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[11px] text-slate-600 truncate">
+                          {pupil.inAppBaseline.yearGroup} · Reading{' '}
+                          {pupil.inAppBaseline.readingScore}/
+                          {pupil.inAppBaseline.readingTotal} · GPS{' '}
+                          {pupil.inAppBaseline.gpsScore}/
+                          {pupil.inAppBaseline.gpsTotal} ·{' '}
+                          {pupil.inAppBaseline.suggestedTier}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Monthly Check-ins Summary & Collapsible History */}
+                  {pupil.monthlyCheckins && pupil.monthlyCheckins.length > 0 && (() => {
+                    const history = pupil.monthlyCheckins;
+                    const latest = history[history.length - 1];
+                    const isExpanded = Boolean(expandedMonthlyHistory[pupil.id]);
+                    return (
+                      <div className="rounded-xl bg-slate-50 border border-slate-200/90 overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => toggleMonthlyHistory(pupil.id)}
+                          className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left hover:bg-slate-100/70 transition-colors cursor-pointer"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#14532D]">
+                                <Calendar className="w-3 h-3 text-[#166534]" />
+                                Latest Monthly ({latest.monthLabel})
+                              </span>
+                              <span className="text-xs font-mono-tabular font-bold text-[#1E293B]">
+                                {latest.totalScore}/{latest.totalQuestions} ({latest.totalPercent}%)
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-500">
+                              {history.length}{' '}
+                              {history.length === 1 ? 'monthly check-in' : 'monthly check-ins'}{' '}
+                              recorded · {latest.setId}
+                            </p>
+                          </div>
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 shrink-0">
+                            History
+                            {isExpanded ? (
+                              <ChevronUp className="w-3.5 h-3.5" />
+                            ) : (
+                              <ChevronDown className="w-3.5 h-3.5" />
+                            )}
+                          </span>
+                        </button>
+
+                        {isExpanded && (
+                          <div className="border-t border-slate-200/80 divide-y divide-slate-100 bg-white">
+                            {history.map((entry) => (
+                              <div
+                                key={entry.id}
+                                className="px-3 py-2 flex items-center justify-between gap-2 text-[11px]"
+                              >
+                                <div className="min-w-0">
+                                  <span className="font-semibold text-[#1E293B]">
+                                    {entry.monthLabel}
+                                  </span>
+                                  <span className="mx-1 text-slate-300">·</span>
+                                  <span className="font-mono-tabular text-slate-500">
+                                    {entry.setId}
+                                  </span>
+                                  <span className="mx-1 text-slate-300">·</span>
+                                  <span className="text-slate-500 font-mono-tabular">
+                                    R {entry.readingScore}/{entry.readingTotal}, GPS{' '}
+                                    {entry.gpsScore}/{entry.gpsTotal}
+                                  </span>
+                                </div>
+                                <span className="font-mono-tabular font-bold text-[#14532D] shrink-0">
+                                  {entry.totalPercent}%
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {/* Weak Literacy Strands */}
                   <div>
@@ -835,20 +1017,41 @@ export function BaselineCheckin({
                   </div>
                 </div>
 
-                {/* Card Footer: Edit Baseline */}
-                <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-slate-400 font-mono-tabular">
-                    {pupil.checkIns.length}{' '}
-                    {pupil.checkIns.length === 1 ? 'check-in' : 'check-ins'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setEditingPupil(pupil)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#14532D] bg-emerald-50/70 hover:bg-emerald-100 border border-emerald-200/80 transition-colors cursor-pointer"
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                    Edit Baseline
-                  </button>
+                {/* Card Footer: Quick-Check, Monthly Check-in & Edit Baseline */}
+                <div className="pt-2.5 border-t border-slate-100 space-y-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openQuickCheckFor(pupil)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-amber-950 bg-[#FEF9E7] hover:bg-amber-100 border border-amber-300/80 transition-colors cursor-pointer"
+                    >
+                      <BookOpenCheck className="w-3.5 h-3.5 text-amber-700" />
+                      {pupil.inAppBaseline ? 'Retake Quick-Check' : 'Take Quick-Check'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openMonthlyCheckinFor(pupil)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#14532D] bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors cursor-pointer"
+                    >
+                      <Calendar className="w-3.5 h-3.5 text-[#166534]" />
+                      Monthly Check-in
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-slate-400 font-mono-tabular">
+                      {pupil.checkIns.length}{' '}
+                      {pupil.checkIns.length === 1 ? 'kiosk check-in' : 'kiosk check-ins'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setEditingPupil(pupil)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 transition-colors cursor-pointer"
+                    >
+                      <Pencil className="w-3 h-3" />
+                      Edit Baseline
+                    </button>
+                  </div>
                 </div>
               </article>
             );
@@ -913,6 +1116,46 @@ export function BaselineCheckin({
           }}
         />
       )}
+
+      {/* Offline Pupil-Friendly Interactive Literacy Baseline Quick-Check */}
+      {quickCheckOpen && (
+        <BaselineTestModal
+          key={quickCheckPupil?.id ?? 'quick-check-picker'}
+          isOpen={quickCheckOpen}
+          initialPupil={quickCheckPupil}
+          pupils={pupils}
+          groups={groups}
+          onClose={() => {
+            setQuickCheckOpen(false);
+            setQuickCheckPupil(null);
+          }}
+          onSaveBaseline={(pupilId, result, applySuggestedStrandsAndTier) => {
+            onSaveInAppBaseline(pupilId, result, applySuggestedStrandsAndTier);
+            setQuickCheckOpen(false);
+            setQuickCheckPupil(null);
+          }}
+        />
+      )}
+
+      {/* Offline Rotating Monthly Literacy Check-in */}
+      {monthlyCheckinOpen && (
+        <MonthlyCheckinModal
+          key={monthlyCheckinPupil?.id ?? 'monthly-checkin-picker'}
+          isOpen={monthlyCheckinOpen}
+          initialPupil={monthlyCheckinPupil}
+          pupils={pupils}
+          groups={groups}
+          onClose={() => {
+            setMonthlyCheckinOpen(false);
+            setMonthlyCheckinPupil(null);
+          }}
+          onSaveMonthlyCheckin={(pupilId, result) => {
+            onSaveMonthlyCheckin(pupilId, result);
+            setMonthlyCheckinOpen(false);
+            setMonthlyCheckinPupil(null);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -959,8 +1202,12 @@ function PupilBaselineModal({
         initialUseNewGroup ? null : defaultGroupId,
       ),
   );
-  const [sasInput, setSasInput] = useState<string>(String(pupil?.sas ?? 86));
-  const [stanine, setStanine] = useState<number>(pupil?.stanine ?? 3);
+  const [sasInput, setSasInput] = useState<string>(
+    typeof pupil?.sas === 'number' ? String(pupil.sas) : '',
+  );
+  const [stanine, setStanine] = useState<number | ''>(
+    typeof pupil?.stanine === 'number' ? pupil.stanine : '',
+  );
   const [tier, setTier] = useState<PupilTier>(pupil?.tier ?? 'targeted');
   const [weakStrands, setWeakStrands] = useState<LiteracyStrandName[]>(
     pupil?.weakStrands ?? ['Reading: Comprehension & Inference'],
@@ -984,6 +1231,10 @@ function PupilBaselineModal({
 
   const handleSasChange = (val: string) => {
     setSasInput(val);
+    if (val.trim() === '') {
+      setStanine('');
+      return;
+    }
     const parsed = Number.parseInt(val, 10);
     if (Number.isFinite(parsed) && parsed >= 69 && parsed <= 141) {
       const est = estimateStanineFromSas(parsed);
@@ -1006,7 +1257,9 @@ function PupilBaselineModal({
     e.preventDefault();
     const trimmedName = name.trim();
     const trimmedCode = code.trim();
-    const parsedSas = Number.parseInt(sasInput, 10);
+    const trimmedSas = sasInput.trim();
+    const hasSas = trimmedSas.length > 0;
+    const parsedSas = hasSas ? Number.parseInt(trimmedSas, 10) : NaN;
 
     if (!trimmedName) {
       setErrorMessage('Please enter the pupil’s name.');
@@ -1016,8 +1269,8 @@ function PupilBaselineModal({
       setErrorMessage('Please provide an anonymous code (e.g. Pupil A1).');
       return;
     }
-    if (!Number.isFinite(parsedSas) || parsedSas < 69 || parsedSas > 141) {
-      setErrorMessage('SAS must be between 69 and 141.');
+    if (hasSas && (!Number.isFinite(parsedSas) || parsedSas < 69 || parsedSas > 141)) {
+      setErrorMessage('SAS must be between 69 and 141 (or leave blank if not tested yet).');
       return;
     }
     if (isCreatingNewGroup && !newGroupName.trim()) {
@@ -1041,12 +1294,19 @@ function PupilBaselineModal({
         code: trimmedCode,
         name: trimmedName,
         groupId: isCreatingNewGroup ? '__pending_new_group__' : groupSelection,
-        sas: clampSas(parsedSas),
-        stanine: clampStanine(stanine),
+        sas: hasSas ? clampSas(parsedSas) : undefined,
+        stanine:
+          typeof stanine === 'number'
+            ? clampStanine(stanine)
+            : hasSas
+              ? estimateStanineFromSas(clampSas(parsedSas))
+              : undefined,
         tier,
         weakStrands,
         checkIns: pupil?.checkIns ?? [],
         hfwProgress: pupil?.hfwProgress ?? {},
+        inAppBaseline: pupil?.inAppBaseline,
+        monthlyCheckins: pupil?.monthlyCheckins,
       },
       newGroupPayload,
     );
@@ -1204,16 +1464,17 @@ function PupilBaselineModal({
                 htmlFor="pupil-sas"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                PTE SAS (69–141)
+                PTE SAS (Optional)
               </label>
               <input
                 id="pupil-sas"
                 type="number"
                 min={69}
                 max={141}
+                placeholder="Blank if no PTE yet"
                 value={sasInput}
                 onChange={(e) => handleSasChange(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm font-mono-tabular bg-white border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-[#166534]"
+                className="w-full px-3.5 py-2.5 text-sm font-mono-tabular bg-white border border-slate-200 rounded-xl text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-[#166534]"
               />
             </div>
 
@@ -1222,14 +1483,17 @@ function PupilBaselineModal({
                 htmlFor="pupil-stanine"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                Stanine (1–9)
+                Stanine (Optional)
               </label>
               <select
                 id="pupil-stanine"
                 value={stanine}
-                onChange={(e) => setStanine(Number(e.target.value))}
+                onChange={(e) =>
+                  setStanine(e.target.value === '' ? '' : Number(e.target.value))
+                }
                 className="w-full px-3.5 py-2.5 text-sm font-mono-tabular bg-white border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-[#166534]"
               >
+                <option value="">Not tested yet</option>
                 {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
                   <option key={n} value={n}>
                     Stanine {n}

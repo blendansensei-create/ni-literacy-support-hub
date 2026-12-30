@@ -1,6 +1,10 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import {
   BookOpen,
+  BookOpenCheck,
+  Calendar,
+  ChevronDown,
+  ChevronUp,
   ClipboardCheck,
   Search,
   Sparkles,
@@ -73,6 +77,16 @@ export function Progress({
 }: ProgressProps) {
   const [selectedGroupId, setSelectedGroupId] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [expandedHistoryRows, setExpandedHistoryRows] = useState<
+    Record<string, boolean>
+  >({});
+
+  const toggleHistoryRow = (pupilId: string) => {
+    setExpandedHistoryRows((prev) => ({
+      ...prev,
+      [pupilId]: !prev[pupilId],
+    }));
+  };
 
   const groupMap = useMemo(() => {
     const map = new Map<string, Group>();
@@ -130,10 +144,15 @@ export function Progress({
   // Live summary metrics for the selected group
   const summary = useMemo(() => {
     const total = groupPupils.length;
+    const sasPupils = groupPupils.filter(
+      (p): p is Pupil & { sas: number } =>
+        typeof p.sas === 'number' && Number.isFinite(p.sas) && p.sas > 0,
+    );
     const avgSas =
-      total > 0
+      sasPupils.length > 0
         ? Math.round(
-            (groupPupils.reduce((acc, p) => acc + p.sas, 0) / total) * 10,
+            (sasPupils.reduce((acc, p) => acc + p.sas, 0) / sasPupils.length) *
+              10,
           ) / 10
         : null;
     const targetedCount = groupPupils.filter(
@@ -157,6 +176,7 @@ export function Progress({
 
     return {
       total,
+      sasCount: sasPupils.length,
       avgSas,
       targetedCount,
       potentialCount,
@@ -263,13 +283,15 @@ export function Progress({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-slate-100 font-mono-tabular">
           <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-4 py-3.5">
             <p className="text-xs font-sans font-medium text-slate-500">
-              Average SAS
+              Average PTE SAS
             </p>
             <p className="mt-1 font-display text-2xl font-bold text-[#1E293B]">
               {summary.avgSas !== null ? summary.avgSas.toFixed(1) : '—'}
             </p>
             <p className="mt-0.5 text-[11px] font-sans text-slate-500">
-              Across {summary.total} {summary.total === 1 ? 'pupil' : 'pupils'}
+              {summary.sasCount > 0
+                ? `${summary.sasCount} of ${summary.total} with PTE`
+                : `Across ${summary.total} ${summary.total === 1 ? 'pupil' : 'pupils'}`}
             </p>
           </div>
 
@@ -368,6 +390,7 @@ export function Progress({
                   <th className="py-3 px-4 whitespace-nowrap">Pupil &amp; Code</th>
                   <th className="py-3 px-3 whitespace-nowrap text-right">PTE SAS</th>
                   <th className="py-3 px-3 whitespace-nowrap text-right">Stanine</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Trend</th>
                   <th className="py-3 px-4 whitespace-nowrap">Weak Strands</th>
                   <th className="py-3 px-4 whitespace-nowrap">HFW Mastery</th>
                   <th className="py-3 px-4 whitespace-nowrap">Latest Running Record</th>
@@ -378,7 +401,7 @@ export function Progress({
                 {filteredPupils.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={7}
+                      colSpan={8}
                       className="py-10 px-4 text-center text-sm text-slate-500"
                     >
                       No pupils match your current search filter.
@@ -394,10 +417,31 @@ export function Progress({
                       ? getBookBand(latestRec.bandId)
                       : null;
                     const confidence = getConfidenceSummary(pupil);
+                    const monthlyList = pupil.monthlyCheckins ?? [];
+                    const latestMonthly =
+                      monthlyList.length > 0
+                        ? monthlyList[monthlyList.length - 1]
+                        : null;
+                    const baselinePct = pupil.inAppBaseline?.percentScore ?? null;
+                    const isHistoryOpen = Boolean(expandedHistoryRows[pupil.id]);
+
+                    // Determine Trend indicator comparing Baseline -> Latest Monthly (or First -> Latest Monthly)
+                    const startPct =
+                      baselinePct !== null
+                        ? baselinePct
+                        : monthlyList.length >= 2
+                          ? monthlyList[0].totalPercent
+                          : null;
+                    const startLabel =
+                      baselinePct !== null ? 'Baseline' : monthlyList[0]?.monthLabel ?? 'First';
+                    const delta =
+                      startPct !== null && latestMonthly !== null
+                        ? latestMonthly.totalPercent - startPct
+                        : null;
 
                     return (
+                      <Fragment key={pupil.id}>
                       <tr
-                        key={pupil.id}
                         className="hover:bg-slate-50/70 transition-colors align-top"
                       >
                         {/* Name & Code */}
@@ -424,17 +468,121 @@ export function Progress({
                                 : 'Below Potential'}
                             </span>
                           </div>
+                          {pupil.inAppBaseline && (
+                            <div className="mt-1.5">
+                              <span
+                                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#FFFBEB] text-amber-950 border border-amber-300/80 font-mono-tabular"
+                                title={`In-App Baseline (${pupil.inAppBaseline.yearGroup}) completed ${pupil.inAppBaseline.date}: Reading ${pupil.inAppBaseline.readingScore}/${pupil.inAppBaseline.readingTotal}, GPS ${pupil.inAppBaseline.gpsScore}/${pupil.inAppBaseline.gpsTotal}`}
+                              >
+                                <BookOpenCheck className="w-3 h-3 text-amber-700 shrink-0" />
+                                <span>
+                                  Quick-Check: {pupil.inAppBaseline.totalScore}/
+                                  {pupil.inAppBaseline.totalQuestions} (
+                                  {pupil.inAppBaseline.percentScore}%)
+                                </span>
+                              </span>
+                            </div>
+                          )}
                         </td>
 
                         {/* SAS */}
                         <td className="py-3.5 px-3 text-right font-mono-tabular font-bold text-[#1E293B] whitespace-nowrap">
-                          {pupil.sas}
+                          {typeof pupil.sas === 'number' ? (
+                            pupil.sas
+                          ) : (
+                            <span className="font-normal text-slate-400">—</span>
+                          )}
                         </td>
 
                         {/* Stanine */}
                         <td className="py-3.5 px-3 text-right font-mono-tabular text-slate-700 whitespace-nowrap">
-                          {pupil.stanine}
-                          <span className="text-slate-400 text-xs">/9</span>
+                          {typeof pupil.stanine === 'number' ? (
+                            <>
+                              {pupil.stanine}
+                              <span className="text-slate-400 text-xs">/9</span>
+                            </>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
+
+                        {/* Trend (Baseline % -> Latest Monthly Check-in %) */}
+                        <td className="py-3.5 px-4 whitespace-nowrap min-w-[175px]">
+                          {latestMonthly !== null && startPct !== null ? (
+                            <div className="space-y-1">
+                              <div className="font-mono-tabular text-xs font-semibold text-[#1E293B] flex items-center gap-1">
+                                <span>
+                                  {startLabel} {startPct}% → Latest {latestMonthly.totalPercent}%
+                                </span>
+                                {delta !== null && delta >= 4 ? (
+                                  <span
+                                    className="text-emerald-700 font-bold"
+                                    title={`Up ${delta}%`}
+                                  >
+                                    ↑
+                                  </span>
+                                ) : delta !== null && delta <= -4 ? (
+                                  <span
+                                    className="text-rose-700 font-bold"
+                                    title={`Down ${Math.abs(delta)}%`}
+                                  >
+                                    ↓
+                                  </span>
+                                ) : (
+                                  <span
+                                    className="text-amber-700 font-bold"
+                                    title="Steady"
+                                  >
+                                    →
+                                  </span>
+                                )}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => toggleHistoryRow(pupil.id)}
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#166534] hover:underline cursor-pointer"
+                              >
+                                <Calendar className="w-3 h-3" />
+                                History ({monthlyList.length})
+                                {isHistoryOpen ? (
+                                  <ChevronUp className="w-3 h-3" />
+                                ) : (
+                                  <ChevronDown className="w-3 h-3" />
+                                )}
+                              </button>
+                            </div>
+                          ) : latestMonthly !== null ? (
+                            <div className="space-y-1">
+                              <div className="font-mono-tabular text-xs font-semibold text-[#1E293B]">
+                                Latest {latestMonthly.totalPercent}%{' '}
+                                <span className="font-normal text-slate-500">
+                                  ({latestMonthly.monthLabel})
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => toggleHistoryRow(pupil.id)}
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#166534] hover:underline cursor-pointer"
+                              >
+                                <Calendar className="w-3 h-3" />
+                                History ({monthlyList.length})
+                                {isHistoryOpen ? (
+                                  <ChevronUp className="w-3 h-3" />
+                                ) : (
+                                  <ChevronDown className="w-3 h-3" />
+                                )}
+                              </button>
+                            </div>
+                          ) : baselinePct !== null ? (
+                            <div className="text-xs font-mono-tabular text-slate-600">
+                              Baseline <strong className="text-[#1E293B]">{baselinePct}%</strong>
+                              <div className="text-[11px] font-sans text-slate-400">
+                                No monthly yet
+                              </div>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-slate-400">—</span>
+                          )}
                         </td>
 
                         {/* Weak Strands */}
@@ -538,6 +686,88 @@ export function Progress({
                           )}
                         </td>
                       </tr>
+
+                      {/* Collapsible Chronological Monthly History Row */}
+                      {isHistoryOpen && monthlyList.length > 0 && (
+                        <tr className="bg-slate-50/80">
+                          <td colSpan={8} className="px-4 py-3">
+                            <div className="rounded-xl bg-white border border-slate-200 p-3.5 space-y-2.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <h4 className="text-xs font-semibold text-[#14532D] flex items-center gap-1.5">
+                                  <Calendar className="w-3.5 h-3.5" />
+                                  Monthly Check-in History · {pupil.name} ({pupil.code})
+                                </h4>
+                                <span className="text-[11px] text-slate-500 font-mono-tabular">
+                                  {baselinePct !== null
+                                    ? `In-App Baseline: ${baselinePct}%`
+                                    : 'No In-App Baseline recorded'}
+                                </span>
+                              </div>
+                              <div className="overflow-x-auto">
+                                <table className="w-full text-left text-xs border-collapse">
+                                  <thead>
+                                    <tr className="border-b border-slate-100 text-slate-500 font-semibold">
+                                      <th className="py-1.5 pr-3">Month</th>
+                                      <th className="py-1.5 pr-3">Date</th>
+                                      <th className="py-1.5 pr-3">Set</th>
+                                      <th className="py-1.5 pr-3">Reading</th>
+                                      <th className="py-1.5 pr-3">GPS</th>
+                                      <th className="py-1.5 pr-3">Total</th>
+                                      <th className="py-1.5">Flagged Strands</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-slate-100">
+                                    {monthlyList.map((entry) => (
+                                      <tr key={entry.id}>
+                                        <td className="py-1.5 pr-3 font-semibold text-[#1E293B]">
+                                          {entry.monthLabel}
+                                        </td>
+                                        <td className="py-1.5 pr-3 font-mono-tabular text-slate-500">
+                                          {entry.date}
+                                        </td>
+                                        <td className="py-1.5 pr-3 font-mono-tabular text-slate-600">
+                                          {entry.setId}
+                                        </td>
+                                        <td className="py-1.5 pr-3 font-mono-tabular text-slate-700">
+                                          {entry.readingScore}/{entry.readingTotal}
+                                        </td>
+                                        <td className="py-1.5 pr-3 font-mono-tabular text-slate-700">
+                                          {entry.gpsScore}/{entry.gpsTotal}
+                                        </td>
+                                        <td className="py-1.5 pr-3 font-mono-tabular font-bold text-[#14532D]">
+                                          {entry.totalScore}/{entry.totalQuestions} ({entry.totalPercent}%)
+                                        </td>
+                                        <td className="py-1.5">
+                                          {entry.flaggedStrands.length === 0 ? (
+                                            <span className="text-emerald-700 font-medium">
+                                              All ≥ 70%
+                                            </span>
+                                          ) : (
+                                            <div className="flex flex-wrap gap-1">
+                                              {entry.flaggedStrands.map((s) => {
+                                                const d = getStrandDefinition(s);
+                                                return (
+                                                  <span
+                                                    key={s}
+                                                    className={`px-1.5 py-0.5 rounded text-[10px] font-medium border ${d.teacherSoftBg} ${d.teacherText} ${d.teacherBorder}`}
+                                                  >
+                                                    {d.shortName}
+                                                  </span>
+                                                );
+                                              })}
+                                            </div>
+                                          )}
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                      </Fragment>
                     );
                   })
                 )}
