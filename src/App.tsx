@@ -866,7 +866,9 @@ export default function App() {
         ) : activeTab === 'planner' ? (
           <Planner
             groups={hubData.groups}
+            pupils={hubData.pupils}
             lessonPlans={hubData.lessonPlans}
+            teacherLogs={hubData.teacherLogs}
             selectedGroupId={selectedGroupId}
             onSelectGroupId={handleSelectGroupId}
             apiKey={apiKey}
@@ -977,6 +979,7 @@ export default function App() {
           <TeacherLog
             groups={hubData.groups}
             pupils={hubData.pupils}
+            lessonPlans={hubData.lessonPlans}
             teacherLogs={hubData.teacherLogs}
             isDemoMode={workspaceMode === 'demo'}
             onSaveLog={handleSaveTeacherLog}

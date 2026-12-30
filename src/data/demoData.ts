@@ -870,6 +870,17 @@ export function createDemoSandboxData(): LiteracyHubData {
         groupId: 'grp-p4-foundations',
         pupilIds: ['pup-a1', 'pup-a2', 'pup-a3'],
         strand: 'Reading: Phonics & Fluency',
+        lessonPlanId: 'lp-demo-p4',
+        lessonTitle: 'First 100 Tricky Words & Smooth Sentence Tracking',
+        positiveComments: [
+          'Recognised focus High-Frequency Words rapidly at sight',
+          'Self-corrected smoothly during aloud reading',
+        ],
+        developmentComments: [
+          'Skipped tricky vowel digraphs or guessed words from initial letters',
+          'Needed prompting to re-read when a sentence did not make sense',
+        ],
+        includeInTermReport: true,
         summary:
           '5-minute HFW Flash on First 100 (11–20) boosted sight recognition for "they" and "was".',
         nextSteps: 'Move Pupil A3 onto Orange band trial next Tuesday.',
@@ -880,6 +891,17 @@ export function createDemoSandboxData(): LiteracyHubData {
         groupId: 'grp-p5-fluency',
         pupilIds: ['pup-b1', 'pup-b2', 'pup-b5'],
         strand: 'Reading: Comprehension & Inference',
+        lessonPlanId: 'lp-demo-p5',
+        lessonTitle: 'Inference Clues & ough Vowel Patterns',
+        positiveComments: [
+          'Retrieved key details independently',
+          'Made strong inferences using text clues',
+        ],
+        developmentComments: [
+          'Struggled to infer character feelings or motives',
+          'Needed prompting to find literal evidence',
+        ],
+        includeInTermReport: true,
         summary:
           'Group responded well to highlighting action clues before orally rehearsing inference answers.',
         nextSteps: 'Revisit "thought" and "through" during tomorrow’s warm-up retrieval.',
@@ -890,6 +912,17 @@ export function createDemoSandboxData(): LiteracyHubData {
         groupId: 'grp-p6-inference',
         pupilIds: ['pup-c1', 'pup-c2', 'pup-c4'],
         strand: 'Writing: Composition & Structure',
+        lessonPlanId: 'lp-demo-p6',
+        lessonTitle: 'Building Narrative Tension & Linking Paragraphs',
+        positiveComments: [
+          'Used ambitious vocabulary in draft',
+          'Varied sentence openers to keep the reader engaged',
+        ],
+        developmentComments: [
+          'Needed scaffolding to organise ideas into clear paragraphs',
+          'Rushed ending without resolving the main point or story',
+        ],
+        includeInTermReport: true,
         summary:
           'Partner feedback on story openers noticeably reduced repetitive "Then..." sentence starts.',
         nextSteps: 'Draft second paragraph focusing on sensory setting details.',
@@ -900,6 +933,17 @@ export function createDemoSandboxData(): LiteracyHubData {
         groupId: 'grp-p7-stretch',
         pupilIds: ['pup-d1', 'pup-d2', 'pup-d4'],
         strand: 'Writing: Grammar, Punctuation & Spelling',
+        lessonPlanId: 'lp-demo-p7',
+        lessonTitle: 'PTE Precision: Fronted Adverbials & Clause Proofreading',
+        positiveComments: [
+          'Used commas accurately after fronted clauses or in lists',
+          'Spotted and corrected punctuation slips during proofreading',
+        ],
+        developmentComments: [
+          'Missed full stops or capital letters without reminder',
+          'Mixed up common homophones (e.g. to/too/two, where/were)',
+        ],
+        includeInTermReport: true,
         summary:
           'All five pupils spotted missing commas after fronted clauses in the quick proofreading drill.',
         nextSteps: 'Introduce semi-colons linking closely related main clauses next session.',

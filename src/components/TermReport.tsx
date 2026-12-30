@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   BookOpen,
+  CalendarDays,
   Check,
   ClipboardCheck,
   Copy,
@@ -12,6 +14,7 @@ import {
   Save,
   ShieldCheck,
   Sparkles,
+  ThumbsUp,
   Trash2,
   X,
 } from 'lucide-react';
@@ -64,6 +67,8 @@ export function TermReport({
     pupils[0]?.id ?? '',
   );
   const [termLabel, setTermLabel] = useState<string>('Term 1 2026/27');
+  const [dateFrom, setDateFrom] = useState<string>('');
+  const [dateTo, setDateTo] = useState<string>('');
   const [draftText, setDraftText] = useState<string>('');
   const [editingReportId, setEditingReportId] = useState<string | null>(null);
 
@@ -108,23 +113,62 @@ export function TermReport({
       .sort((a, b) => b.date.localeCompare(a.date));
   }, [runningRecords, selectedPupil]);
 
-  // Pupil's Teacher Log notes (direct mentions first, then group logs)
+  // Pupil's Teacher Log notes flagged for Term Report (filtered by optional date range)
   const pupilLogs = useMemo(() => {
     if (!selectedPupil) return [];
     return [...teacherLogs]
-      .filter(
-        (log) =>
+      .filter((log) => {
+        if (log.includeInTermReport === false) return false;
+        const matchesPupilOrGroup =
           log.pupilIds.includes(selectedPupil.id) ||
-          log.groupId === selectedPupil.groupId,
-      )
+          log.groupId === selectedPupil.groupId;
+        if (!matchesPupilOrGroup) return false;
+        if (dateFrom && log.date < dateFrom) return false;
+        if (dateTo && log.date > dateTo) return false;
+        return true;
+      })
       .sort((a, b) => {
         const aDirect = a.pupilIds.includes(selectedPupil.id) ? 1 : 0;
         const bDirect = b.pupilIds.includes(selectedPupil.id) ? 1 : 0;
         if (bDirect !== aDirect) return bDirect - aDirect;
         return b.date.localeCompare(a.date);
-      })
-      .slice(0, 6);
-  }, [teacherLogs, selectedPupil]);
+      });
+  }, [teacherLogs, selectedPupil, dateFrom, dateTo]);
+
+  // Aggregate flagged quick-comment strengths and next-step notes from Teacher Log
+  const loggedCommentSummary = useMemo(() => {
+    const posCounts = new Map<string, number>();
+    const devCounts = new Map<string, number>();
+
+    for (const log of pupilLogs) {
+      for (const item of log.positiveComments ?? []) {
+        const clean = item.trim();
+        if (!clean) continue;
+        posCounts.set(clean, (posCounts.get(clean) ?? 0) + 1);
+      }
+      for (const item of log.developmentComments ?? []) {
+        const clean = item.trim();
+        if (!clean) continue;
+        devCounts.set(clean, (devCounts.get(clean) ?? 0) + 1);
+      }
+    }
+
+    const strengths = Array.from(posCounts.entries()).map(([text, count]) => ({
+      text,
+      count,
+    }));
+    const nextSteps = Array.from(devCounts.entries()).map(([text, count]) => ({
+      text,
+      count,
+    }));
+
+    return {
+      strengths,
+      nextSteps,
+      totalStrengthsCount: strengths.reduce((sum, s) => sum + s.count, 0),
+      totalNextStepsCount: nextSteps.reduce((sum, n) => sum + n.count, 0),
+    };
+  }, [pupilLogs]);
 
   // Pupil's HFW summary
   const hfwSummary = useMemo(() => {
@@ -225,13 +269,28 @@ export function TermReport({
       const recentNotesText =
         pupilLogs.length > 0
           ? pupilLogs
-              .slice(0, 3)
+              .slice(0, 5)
+              .filter((log) => log.summary.trim() || log.nextSteps.trim())
               .map(
                 (log) =>
-                  `- (${log.date}) ${log.summary}${log.nextSteps ? ` Next step: ${log.nextSteps}` : ''}`,
+                  `- (${log.date}) ${log.summary || 'Session logged.'}${log.nextSteps ? ` Next step: ${log.nextSteps}` : ''}`,
               )
               .join('\n')
           : '- Consistent participation in small-group literacy support sessions.';
+
+      const strengthBullets =
+        loggedCommentSummary.strengths.length > 0
+          ? loggedCommentSummary.strengths
+              .map((s) => `- ${s.text}${s.count > 1 ? ` (noted ${s.count}x)` : ''}`)
+              .join('\n')
+          : null;
+
+      const developmentBullets =
+        loggedCommentSummary.nextSteps.length > 0
+          ? loggedCommentSummary.nextSteps
+              .map((d) => `- ${d.text}${d.count > 1 ? ` (noted ${d.count}x)` : ''}`)
+              .join('\n')
+          : null;
 
       const runningRecordLine = latestRec && latestBand
         ? `Latest Running Record: ${latestBand.name} band (${latestBand.oxfordLevel}), "${latestRec.passageTitle}", ${latestRec.accuracyPercent.toFixed(1)}% accuracy (${latestRec.readingLevel})${typeof latestRec.wcpm === 'number' ? `, ${latestRec.wcpm} WCPM` : ''}.`
@@ -253,10 +312,17 @@ export function TermReport({
           : []),
         `- High-Frequency Words progress: ${hfwSummary.mastered} mastered, ${hfwSummary.recognises} recognised, ${hfwSummary.learning} currently learning${hfwSummary.sampleMastered.length > 0 ? ` (e.g. ${hfwSummary.sampleMastered.slice(0, 5).join(', ')})` : ''}.`,
         `- ${runningRecordLine}`,
-        '- Recent session observations:',
-        recentNotesText,
+        ...(strengthBullets
+          ? ['', 'Classroom Strengths Logged in Teacher Log (weave these authentically):', strengthBullets]
+          : []),
+        ...(developmentBullets
+          ? ['', 'Next-Step Areas Logged in Teacher Log (frame constructively as next term focus):', developmentBullets]
+          : []),
+        ...(recentNotesText
+          ? ['', 'Additional session notes:', recentNotesText]
+          : []),
         '',
-        'Structure: Start with strengths and effort, highlight concrete reading/writing progress, and end with 1–2 practical, positive ways home and school can support next term. Return ONLY the finished report paragraph (no headings or markdown).',
+        'Structure: Start with strengths and effort, highlight concrete reading/writing progress from the logged observations, and end with 1–2 practical, positive ways home and school can support next term. Return ONLY the finished report paragraph (no headings or markdown).',
       ].join('\n');
 
       // callGeminiSafely strictly strips every real pupil name -> anonymous code before sending,
@@ -277,6 +343,33 @@ export function TermReport({
     }
   };
 
+  const handleBuildOfflineDraftFromLogs = () => {
+    if (!selectedPupil) return;
+    const posSnippets = loggedCommentSummary.strengths
+      .slice(0, 3)
+      .map((s) => s.text.charAt(0).toLowerCase() + s.text.slice(1));
+    const devSnippets = loggedCommentSummary.nextSteps
+      .slice(0, 2)
+      .map((d) => d.text.charAt(0).toLowerCase() + d.text.slice(1));
+
+    const opening = `${selectedPupil.name} has engaged positively in literacy support sessions during ${termLabel}.`;
+    const strengthsPart =
+      posSnippets.length > 0
+        ? ` Notable strengths observed in class include that ${selectedPupil.name} ${posSnippets.join(', and ')}.`
+        : '';
+    const nextStepsPart =
+      devSnippets.length > 0
+        ? ` Next term, our shared focus will be building confidence where ${selectedPupil.name} has occasionally ${devSnippets.join(' and ')}.`
+        : ` Next term, we will continue consolidating ${selectedPupil.weakStrands.join(' and ') || 'core reading and writing skills'}.`;
+    const closing =
+      ' Short, regular reading aloud and talking through stories at home will continue to support this steady progress.';
+
+    setDraftText(`${opening}${strengthsPart}${nextStepsPart}${closing}`);
+    setStatusNotice(
+      'Inserted offline draft built from logged Teacher Log observations.',
+    );
+  };
+
   const handleSaveDraft = () => {
     if (!selectedPupil || !draftText.trim()) return;
     const today = new Date().toISOString().slice(0, 10);
@@ -291,8 +384,14 @@ export function TermReport({
       draftText: draftText.trim(),
       createdAt: today,
       overview: draftText.trim(),
-      keyStrengths: selectedPupil.weakStrands.slice(0, 2),
-      priorityTargets: selectedPupil.weakStrands,
+      keyStrengths:
+        loggedCommentSummary.strengths.length > 0
+          ? loggedCommentSummary.strengths.map((s) => s.text)
+          : selectedPupil.weakStrands.slice(0, 2),
+      priorityTargets:
+        loggedCommentSummary.nextSteps.length > 0
+          ? loggedCommentSummary.nextSteps.map((d) => d.text)
+          : selectedPupil.weakStrands,
       pupilNotes: [
         {
           pupilId: selectedPupil.id,
@@ -371,84 +470,128 @@ export function TermReport({
         </div>
       ) : (
         <>
-          {/* Top Selector Bar: Pupil + Term Label */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-            <div className="md:col-span-6">
-              <label
-                htmlFor="report-pupil-select"
-                className="block text-xs font-semibold text-slate-700 mb-1.5"
-              >
-                Select Pupil
-              </label>
-              <select
-                id="report-pupil-select"
-                value={selectedPupil?.id ?? ''}
-                onChange={(e) => setSelectedPupilId(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm font-semibold bg-white border border-slate-200 rounded-xl text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-[#166534]"
-              >
-                {groups.length > 0
-                  ? groups.map((grp) => {
-                      const inGroup = pupils.filter((p) => p.groupId === grp.id);
-                      if (inGroup.length === 0) return null;
-                      return (
-                        <optgroup
-                          key={grp.id}
-                          label={`${grp.yearGroup} · ${grp.name}`}
-                        >
-                          {inGroup.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.name} ({p.code}) —{' '}
-                              {typeof p.sas === 'number'
-                                ? `SAS ${p.sas}`
-                                : p.inAppBaseline
-                                  ? `Quick-Check ${p.inAppBaseline.percentScore}%`
-                                  : 'No PTE yet'}
-                            </option>
-                          ))}
-                        </optgroup>
-                      );
-                    })
-                  : pupils.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({p.code})
-                      </option>
+          {/* Top Selector Bar: Pupil + Term Label + Optional Log Date Range */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+              <div className="md:col-span-6">
+                <label
+                  htmlFor="report-pupil-select"
+                  className="block text-xs font-semibold text-slate-700 mb-1.5"
+                >
+                  Select Pupil
+                </label>
+                <select
+                  id="report-pupil-select"
+                  value={selectedPupil?.id ?? ''}
+                  onChange={(e) => setSelectedPupilId(e.target.value)}
+                  className="w-full px-3.5 py-2.5 text-sm font-semibold bg-white border border-slate-200 rounded-xl text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-[#166534]"
+                >
+                  {groups.length > 0
+                    ? groups.map((grp) => {
+                        const inGroup = pupils.filter((p) => p.groupId === grp.id);
+                        if (inGroup.length === 0) return null;
+                        return (
+                          <optgroup
+                            key={grp.id}
+                            label={`${grp.yearGroup} · ${grp.name}`}
+                          >
+                            {inGroup.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.name} ({p.code}) —{' '}
+                                {typeof p.sas === 'number'
+                                  ? `SAS ${p.sas}`
+                                  : p.inAppBaseline
+                                    ? `Quick-Check ${p.inAppBaseline.percentScore}%`
+                                    : 'No PTE yet'}
+                              </option>
+                            ))}
+                          </optgroup>
+                        );
+                      })
+                    : pupils.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} ({p.code})
+                        </option>
+                      ))}
+                </select>
+              </div>
+
+              <div className="md:col-span-6 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="report-term-label"
+                    className="text-xs font-semibold text-slate-700"
+                  >
+                    Term Label
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {TERM_PRESETS.map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setTermLabel(preset)}
+                        className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                          termLabel === preset
+                            ? 'bg-[#14532D] text-white'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                      >
+                        {preset.split(' ')[0]} {preset.split(' ')[1]}
+                      </button>
                     ))}
-              </select>
+                  </div>
+                </div>
+                <input
+                  id="report-term-label"
+                  type="text"
+                  value={termLabel}
+                  onChange={(e) => setTermLabel(e.target.value)}
+                  placeholder="e.g. Term 1 2026/27"
+                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-[#166534]"
+                />
+              </div>
             </div>
 
-            <div className="md:col-span-6 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor="report-term-label"
-                  className="text-xs font-semibold text-slate-700"
-                >
-                  Term Label
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {TERM_PRESETS.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setTermLabel(preset)}
-                      className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
-                        termLabel === preset
-                          ? 'bg-[#14532D] text-white'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                      }`}
-                    >
-                      {preset.split(' ')[0]} {preset.split(' ')[1]}
-                    </button>
-                  ))}
-                </div>
+            {/* Optional Date Range Filter for Teacher Log Evidence */}
+            <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600">
+                  <CalendarDays className="w-3.5 h-3.5 text-slate-400" />
+                  Teacher Log Date Range:
+                </span>
+                <input
+                  type="date"
+                  aria-label="Teacher Log from date"
+                  value={dateFrom}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                  className="px-2.5 py-1 text-xs font-mono-tabular bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/25"
+                />
+                <span className="text-slate-400">to</span>
+                <input
+                  type="date"
+                  aria-label="Teacher Log to date"
+                  value={dateTo}
+                  onChange={(e) => setDateTo(e.target.value)}
+                  className="px-2.5 py-1 text-xs font-mono-tabular bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/25"
+                />
+                {(dateFrom || dateTo) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDateFrom('');
+                      setDateTo('');
+                    }}
+                    className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 underline cursor-pointer"
+                  >
+                    All dates
+                  </button>
+                )}
               </div>
-              <input
-                id="report-term-label"
-                type="text"
-                value={termLabel}
-                onChange={(e) => setTermLabel(e.target.value)}
-                placeholder="e.g. Term 1 2026/27"
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-[#166534]"
-              />
+
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-[#14532D] font-mono-tabular">
+                {loggedCommentSummary.totalStrengthsCount} strengths logged ·{' '}
+                {loggedCommentSummary.totalNextStepsCount} next-step notes logged
+              </span>
             </div>
           </div>
 
@@ -623,14 +766,75 @@ export function TermReport({
                   )}
                 </div>
 
-                {/* Recent Teacher Log Notes */}
-                <div className="space-y-2">
-                  <h4 className="text-xs font-semibold text-slate-600">
-                    Recent Teacher Log Notes ({pupilLogs.length})
-                  </h4>
+                {/* Teacher Log Quick Comments Summary & Recent Notes */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-semibold text-slate-600">
+                      Teacher Log Evidence ({pupilLogs.length})
+                    </h4>
+                    <span className="text-[11px] font-mono-tabular text-slate-500">
+                      {loggedCommentSummary.totalStrengthsCount} strengths ·{' '}
+                      {loggedCommentSummary.totalNextStepsCount} next-step
+                    </span>
+                  </div>
+
+                  {/* Aggregated Positive & Next-Step Chips Preview */}
+                  {(loggedCommentSummary.strengths.length > 0 ||
+                    loggedCommentSummary.nextSteps.length > 0) && (
+                    <div className="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3 space-y-2">
+                      {loggedCommentSummary.strengths.length > 0 && (
+                        <div className="space-y-1">
+                          <p className="text-[10px] font-bold uppercase tracking-wide text-[#166534]">
+                            Logged Strengths
+                          </p>
+                          <div className="flex flex-wrap gap-1">
+                            {loggedCommentSummary.strengths.map((item) => (
+                              <span
+                                key={item.text}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-[#14532D] border border-emerald-200"
+                              >
+                                <ThumbsUp className="w-2.5 h-2.5 shrink-0" />
+                                {item.text}
+                                {item.count > 1 && (
+                                  <span className="font-mono-tabular font-bold">
+                                    ×{item.count}
+                                  </span>
+                                )}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {loggedCommentSummary.nextSteps.length > 0 && (
+                        <div className="space-y-1 pt-1">
+                          <p className="text-[10px] font-bold uppercase tracking-wide text-amber-800">
+                            Logged Next-Step Notes
+                          </p>
+                          <div className="flex flex-wrap gap-1">
+                            {loggedCommentSummary.nextSteps.map((item) => (
+                              <span
+                                key={item.text}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-950 border border-amber-200"
+                              >
+                                <AlertTriangle className="w-2.5 h-2.5 text-amber-600 shrink-0" />
+                                {item.text}
+                                {item.count > 1 && (
+                                  <span className="font-mono-tabular font-bold">
+                                    ×{item.count}
+                                  </span>
+                                )}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {pupilLogs.length === 0 ? (
                     <p className="text-xs text-slate-400">
-                      No session observations recorded yet.
+                      No flagged session observations in this date range yet.
                     </p>
                   ) : (
                     <div className="space-y-2">
@@ -649,9 +853,11 @@ export function TermReport({
                                 : 'Group note'}
                             </span>
                           </div>
-                          <p className="text-slate-700 leading-relaxed">
-                            {log.summary}
-                          </p>
+                          {log.summary && (
+                            <p className="text-slate-700 leading-relaxed">
+                              {log.summary}
+                            </p>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -679,19 +885,31 @@ export function TermReport({
                       </p>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={handleDraftWithAi}
-                      disabled={isDraftingAi}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#14532D] text-white hover:bg-[#166534] disabled:opacity-60 transition-colors shrink-0 cursor-pointer"
-                    >
-                      {isDraftingAi ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <Sparkles className="w-4 h-4" />
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {(loggedCommentSummary.totalStrengthsCount > 0 ||
+                        loggedCommentSummary.totalNextStepsCount > 0) && (
+                        <button
+                          type="button"
+                          onClick={handleBuildOfflineDraftFromLogs}
+                          className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold bg-emerald-50 text-[#14532D] border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer"
+                        >
+                          Insert Log Summary
+                        </button>
                       )}
-                      {isDraftingAi ? 'Drafting Report...' : 'Draft Report (AI)'}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={handleDraftWithAi}
+                        disabled={isDraftingAi}
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#14532D] text-white hover:bg-[#166534] disabled:opacity-60 transition-colors shrink-0 cursor-pointer"
+                      >
+                        {isDraftingAi ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Sparkles className="w-4 h-4" />
+                        )}
+                        {isDraftingAi ? 'Drafting Report...' : 'Draft Report (AI)'}
+                      </button>
+                    </div>
                   </div>
 
                   {aiError && (

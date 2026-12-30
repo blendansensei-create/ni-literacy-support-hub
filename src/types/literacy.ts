@@ -301,6 +301,11 @@ export interface TeacherLogEntry {
   pupilIds: string[];
   strand: LiteracyStrandName;
   strands?: LiteracyStrandName[];
+  lessonPlanId?: string;
+  lessonTitle?: string;
+  positiveComments?: string[];
+  developmentComments?: string[];
+  includeInTermReport?: boolean;
   summary: string;
   nextSteps: string;
 }

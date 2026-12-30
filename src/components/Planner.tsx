@@ -1,11 +1,15 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   BookOpen,
   CalendarDays,
   Check,
+  ChevronDown,
+  ChevronUp,
   KeyRound,
   Loader2,
+  NotebookPen,
   Plus,
   Presentation,
   Save,
@@ -20,13 +24,17 @@ import {
   LITERACY_STRANDS,
   LessonPlan,
   LiteracyStrandName,
+  Pupil,
+  TeacherLogEntry,
   YearGroup,
   getStrandDefinition,
 } from '../types/literacy';
 
 interface PlannerProps {
   groups: Group[];
+  pupils: Pupil[];
   lessonPlans: LessonPlan[];
+  teacherLogs: TeacherLogEntry[];
   selectedGroupId: string;
   onSelectGroupId: (groupId: string) => void;
   apiKey: string;
@@ -51,7 +59,9 @@ function getTodayIsoDate(): string {
 
 export function Planner({
   groups,
+  pupils,
   lessonPlans,
+  teacherLogs,
   selectedGroupId,
   onSelectGroupId,
   apiKey,
@@ -79,6 +89,59 @@ export function Planner({
         .sort((a, b) => b.date.localeCompare(a.date)),
     [lessonPlans, activeGroup],
   );
+
+  // Pull most recent 4 Teacher Log sessions for the active group (or its pupils)
+  // to feed developmentComments / next-step areas directly into the AI Planner
+  const recentLogContext = useMemo(() => {
+    const groupPupilIds = new Set(
+      activeGroup
+        ? pupils
+            .filter((p) => p.groupId === activeGroup.id)
+            .map((p) => p.id)
+        : pupils.map((p) => p.id),
+    );
+
+    const matchingLogs = [...teacherLogs]
+      .filter((log) => {
+        if (!activeGroup) return true;
+        if (log.groupId === activeGroup.id) return true;
+        return log.pupilIds.some((pid) => groupPupilIds.has(pid));
+      })
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, 4);
+
+    const seen = new Set<string>();
+    const notesList: Array<{ text: string; date: string }> = [];
+
+    for (const log of matchingLogs) {
+      for (const dev of log.developmentComments ?? []) {
+        const clean = dev.trim();
+        if (!clean) continue;
+        const key = clean.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        notesList.push({ text: clean, date: log.date });
+      }
+      if (
+        (log.developmentComments?.length ?? 0) === 0 &&
+        log.nextSteps.trim()
+      ) {
+        const clean = log.nextSteps.trim();
+        const key = clean.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          notesList.push({ text: clean, date: log.date });
+        }
+      }
+    }
+
+    return {
+      sessionsChecked: matchingLogs.length,
+      notes: notesList.slice(0, 6),
+    };
+  }, [teacherLogs, activeGroup, pupils]);
+
+  const [showLogFeedPreview, setShowLogFeedPreview] = useState(false);
 
   // Active plan being edited
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
@@ -267,13 +330,23 @@ export function Planner({
       const strandsList = focusStrands.join(', ');
       const currentWalt = objective.trim() || 'Not specified yet — propose a crisp child-friendly WALT.';
 
-      // Strictly zero pupil PII: only year group, focus strands, and WALT
+      // Strictly zero pupil PII: only year group, focus strands, WALT, and anonymised development notes
+      const recentDevBullets =
+        recentLogContext.notes.length > 0
+          ? [
+              '',
+              'Recent Teacher Log areas to work on from the last few sessions (actively target these in the Warm-Up, Core Focus, or Stretch):',
+              ...recentLogContext.notes.map((n) => `- ${n.text}`),
+            ]
+          : [];
+
       const prompt = [
         'You are an experienced Northern Ireland Primary Literacy Support teacher (NI CCEA Language & Literacy, GL Assessment PTE).',
         'Draft a practical, concise 30-minute small-group intervention lesson plan using ONLY these non-personal parameters:',
         `- Year Group: ${effectiveYear}`,
         `- Focus Strands: ${strandsList}`,
         `- WALT / Learning Objective: ${currentWalt}`,
+        ...recentDevBullets,
         '',
         'Return ONLY valid JSON with these exact keys (no markdown commentary outside the JSON):',
         '{',
@@ -287,7 +360,8 @@ export function Planner({
         '}',
       ].join('\n');
 
-      const rawResponse = await callGeminiSafely(prompt, [], apiKey);
+      // Pass pupils into callGeminiSafely so any incidental name in a custom log note is strictly stripped before sending
+      const rawResponse = await callGeminiSafely(prompt, pupils, apiKey);
       const draft = parseAiLessonPlanDraft(rawResponse);
 
       if (draft.title && !title.trim()) setTitle(draft.title);
@@ -331,6 +405,52 @@ export function Planner({
             Set your group focus, WALT, and practical prep notes here — then launch the
             full Spiral Question Bank straight onto the smartboard projector.
           </p>
+
+          {/* Subtle pill showing recent Teacher Log development notes feeding into AI Planner */}
+          {recentLogContext.notes.length > 0 && (
+            <div className="mt-2.5 inline-flex flex-col items-start gap-2">
+              <button
+                type="button"
+                onClick={() => setShowLogFeedPreview((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-950 border border-amber-200 hover:bg-amber-100/80 transition-colors cursor-pointer"
+              >
+                <NotebookPen className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                <span>
+                  Feeding in {recentLogContext.notes.length} recent Teacher Log{' '}
+                  {recentLogContext.notes.length === 1 ? 'note' : 'notes'}
+                </span>
+                {showLogFeedPreview ? (
+                  <ChevronUp className="w-3.5 h-3.5 text-amber-700" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5 text-amber-700" />
+                )}
+              </button>
+
+              {showLogFeedPreview && (
+                <div className="rounded-xl bg-amber-50/70 border border-amber-200/90 p-3 max-w-xl space-y-1.5">
+                  <p className="text-[11px] font-semibold text-amber-950">
+                    Areas to work on from recent Teacher Log sessions (sent anonymised when generating AI plans):
+                  </p>
+                  <ul className="space-y-1">
+                    {recentLogContext.notes.map((item) => (
+                      <li
+                        key={`${item.date}-${item.text}`}
+                        className="flex items-start gap-1.5 text-xs text-slate-700"
+                      >
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                        <span>
+                          {item.text}{' '}
+                          <span className="font-mono-tabular text-[11px] text-slate-400">
+                            ({item.date})
+                          </span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
