@@ -1,0 +1,6 @@
+{
+  "name": "NI Literacy Support Hub",
+  "description": "Literacy intervention workspace and classroom smartboard hub for St Kieran's Primary School (NI CCEA Primary Language & Literacy, GL Assessment PTE).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
