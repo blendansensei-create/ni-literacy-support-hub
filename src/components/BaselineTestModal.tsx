@@ -70,6 +70,14 @@ function buildQuestionSpeechText(q: BaselineTestQuestion): string {
   return `${promptSpeech}. ${optionsSpeech}`;
 }
 
+function splitIntoParagraphs(text: string): string[] {
+  const explicit = text
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return explicit.length > 0 ? explicit : [text.trim()];
+}
+
 export function BaselineTestModal({
   isOpen,
   initialPupil,
@@ -234,14 +242,14 @@ export function BaselineTestModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-[2px] p-3 sm:p-5 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-[2px] p-2.5 sm:p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="quick-check-modal-title"
     >
-      <div className="w-full max-w-4xl max-h-[94vh] bg-[#FEF9E7] border-2 border-amber-200/90 rounded-[28px] shadow-2xl flex flex-col overflow-hidden animate-card-reveal font-storybook text-[#1E293B]">
+      <div className="w-full max-w-5xl max-h-[95vh] bg-[#FEF9E7] border-2 border-amber-200/90 rounded-[28px] shadow-2xl flex flex-col overflow-hidden animate-card-reveal font-storybook text-[#1E293B]">
         {/* Top Modal Strip */}
-        <div className="px-5 sm:px-7 py-4 bg-[#FFFBEB] border-b border-amber-200/80 flex items-center justify-between gap-3 shrink-0">
+        <div className="px-5 sm:px-6 py-3.5 bg-[#FFFBEB] border-b border-amber-200/80 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-amber-100 border border-amber-300/80 text-amber-900 flex items-center justify-center shrink-0">
               <BookOpen className="w-4 h-4" />
@@ -427,9 +435,9 @@ export function BaselineTestModal({
         {/* STAGE 2: DISTRACTION-FREE ONE-QUESTION-AT-A-TIME PUPIL QUIZ       */}
         {/* ================================================================= */}
         {stage === 'quiz' && currentQuestion && (
-          <div className="p-5 sm:p-7 space-y-5 overflow-y-auto flex-1">
+          <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
             {/* Gentle Progress Bar */}
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold">
                 <span className="text-[#14532D]">
                   {currentQuestion.part === 'reading'
@@ -441,7 +449,7 @@ export function BaselineTestModal({
                 </span>
               </div>
               <div
-                className="w-full h-3 rounded-full bg-amber-100 border border-amber-200/80 overflow-hidden"
+                className="w-full h-2.5 rounded-full bg-amber-100 border border-amber-200/80 overflow-hidden"
                 role="progressbar"
                 aria-valuenow={currentIndex + 1}
                 aria-valuemin={1}
@@ -458,13 +466,14 @@ export function BaselineTestModal({
             <div
               className={
                 currentQuestion.part === 'reading'
-                  ? 'grid grid-cols-1 lg:grid-cols-12 gap-5 items-start'
-                  : 'max-w-2xl mx-auto space-y-5'
+                  ? 'grid grid-cols-1 lg:grid-cols-12 gap-4 items-start'
+                  : 'max-w-2xl mx-auto space-y-4'
               }
             >
-              {/* Warm Cream Storybook Passage or Mini-Passage (visible during Part 1 Reading questions) */}
+              {/* Warm Cream Storybook Passage or Mini-Passage (wider 6-col card with short spaced paragraphs) */}
               {currentQuestion.part === 'reading' && (() => {
                 const displayPassage = currentQuestion.miniPassage ?? test.passage;
+                const paragraphs = splitIntoParagraphs(displayPassage);
                 const passageHeading = currentQuestion.miniPassage
                   ? `Short Story ${currentIndex + 1}`
                   : test.passageTitle;
@@ -472,10 +481,10 @@ export function BaselineTestModal({
                 const isSpeakingPassage = speakingKey === passageSpeechKey;
 
                 return (
-                  <article className="lg:col-span-5 bg-[#FFFBEB] border-2 border-amber-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-3">
+                  <article className="lg:col-span-6 bg-[#FFFBEB] border-2 border-amber-200/90 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3">
                     <div className="flex items-center justify-between gap-2 pb-2 border-b border-amber-200/70 flex-wrap">
                       <div className="flex items-center gap-2 min-w-0">
-                        <h3 className="font-display text-lg font-bold text-[#1E293B] truncate">
+                        <h3 className="font-display text-base sm:text-lg font-bold text-[#1E293B] truncate">
                           {passageHeading}
                         </h3>
                         <span className="text-[11px] font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-full shrink-0">
@@ -491,9 +500,11 @@ export function BaselineTestModal({
                           onClick={() =>
                             handleToggleSpeech(
                               passageSpeechKey,
-                              currentQuestion.miniPassage
-                                ? displayPassage
-                                : `${test.passageTitle}. ${displayPassage}`,
+                              sanitizeForSpeech(
+                                currentQuestion.miniPassage
+                                  ? displayPassage
+                                  : `${test.passageTitle}. ${displayPassage}`,
+                              ),
                             )
                           }
                           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer shrink-0 ${
@@ -521,15 +532,18 @@ export function BaselineTestModal({
                         </button>
                       )}
                     </div>
-                    <p
+
+                    <div
                       className={`${
                         currentQuestion.miniPassage
-                          ? 'text-lg sm:text-xl leading-[1.85]'
-                          : 'text-base sm:text-[17px] leading-[1.8]'
+                          ? 'space-y-2.5 text-base sm:text-[17px] leading-[1.75]'
+                          : 'space-y-2.5 text-[15px] sm:text-base leading-[1.65]'
                       } tracking-[0.01em] text-[#1E293B]`}
                     >
-                      {displayPassage}
-                    </p>
+                      {paragraphs.map((para, pIdx) => (
+                        <p key={`${currentQuestion.id}-p-${pIdx}`}>{para}</p>
+                      ))}
+                    </div>
                   </article>
                 );
               })()}
@@ -538,11 +552,11 @@ export function BaselineTestModal({
               <div
                 key={currentQuestion.id}
                 className={`${
-                  currentQuestion.part === 'reading' ? 'lg:col-span-7' : ''
-                } bg-[#FFFBEB] border-2 border-amber-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5 animate-card-reveal`}
+                  currentQuestion.part === 'reading' ? 'lg:col-span-6' : ''
+                } bg-[#FFFBEB] border-2 border-amber-200/90 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4 animate-card-reveal`}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <h3 className="font-display text-xl sm:text-2xl font-bold text-[#1E293B] leading-snug whitespace-pre-line flex-1">
+                  <h3 className="font-display text-lg sm:text-xl font-bold text-[#1E293B] leading-snug whitespace-pre-line flex-1">
                     {currentQuestion.prompt}
                   </h3>
                   {speechSupported && (() => {
@@ -557,7 +571,7 @@ export function BaselineTestModal({
                             buildQuestionSpeechText(currentQuestion),
                           )
                         }
-                        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer shrink-0 mt-0.5 ${
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer shrink-0 mt-0.5 ${
                           isSpeakingQ
                             ? 'bg-[#14532D] text-white border-[#14532D]'
                             : 'bg-white text-[#14532D] border-emerald-300 hover:bg-emerald-50'
@@ -584,7 +598,7 @@ export function BaselineTestModal({
                   })()}
                 </div>
 
-                <div className="space-y-3" role="radiogroup" aria-label={currentQuestion.prompt}>
+                <div className="space-y-2.5" role="radiogroup" aria-label={currentQuestion.prompt}>
                   {currentQuestion.options.map((option, optIdx) => {
                     const isSelected = currentSelection === optIdx;
                     return (
@@ -594,7 +608,7 @@ export function BaselineTestModal({
                         role="radio"
                         aria-checked={isSelected}
                         onClick={() => handleSelectOption(optIdx)}
-                        className={`w-full min-h-[56px] px-4 py-3.5 rounded-2xl border-2 text-left flex items-center gap-3.5 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14532D] ${
+                        className={`w-full min-h-[52px] px-4 py-3 rounded-2xl border-2 text-left flex items-center gap-3 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14532D] ${
                           isSelected
                             ? 'bg-emerald-50 border-[#14532D] text-[#1E293B] shadow-[0_3px_0_#14532D]'
                             : 'bg-white border-amber-200/90 text-[#1E293B] hover:bg-amber-50/70 hover:border-amber-300 shadow-[0_2px_0_#fde68a]'
@@ -609,7 +623,7 @@ export function BaselineTestModal({
                         >
                           {OPTION_LETTERS[optIdx]}
                         </span>
-                        <span className="text-base sm:text-lg font-semibold leading-snug flex-1">
+                        <span className="text-[15px] sm:text-base font-semibold leading-snug flex-1">
                           {option}
                         </span>
                         {isSelected && (

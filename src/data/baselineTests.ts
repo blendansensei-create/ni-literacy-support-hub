@@ -73,46 +73,41 @@ export const BASELINE_TESTS: Record<BaselineLevel, BaselineYearTest> = {
       'Read each short 1–2 sentence mini-story carefully, or tap Read Aloud to listen.',
     usesMiniPassages: true,
     questions: [
-      // Part 1: Reading Comprehension (5 short mini-passage questions)
+      // Part 1: Reading Comprehension (5 short 2–3 sentence mini-stories)
       {
         id: 'fdn-r1',
         part: 'reading',
         skill: 'Literal',
         miniPassage:
-          'Sam has a big brown dog called Max. Max likes to run after a red ball in the park.',
-        prompt: 'What colour is the ball?',
+          'Sam has a big brown dog called Max. They went to the park after lunch. Max ran fast to catch a red ball.',
+        prompt: 'What colour was the ball?',
         options: ['Brown', 'Red', 'Blue', 'Green'],
         correctIndex: 1,
         strand: 'Reading (Comprehension & Inference)',
         teacherExplanation:
-          'Direct literal retrieval: the text says Max runs after a "red ball" (Max is brown).',
+          'Direct literal retrieval: Max ran to catch a "red ball" (Max is brown).',
       },
       {
         id: 'fdn-r2',
         part: 'reading',
         skill: 'Literal',
         miniPassage:
-          'Lily put her blue hat on the bed. Then she went to the kitchen for a glass of milk.',
+          'Lily came home from school in the rain. She put her blue hat on the bed. Then she went to the kitchen for some milk.',
         prompt: 'Where did Lily put her hat?',
-        options: [
-          'In the kitchen',
-          'On the bed',
-          'In the park',
-          'Under the table',
-        ],
+        options: ['In the kitchen', 'On the bed', 'At school', 'On the floor'],
         correctIndex: 1,
         strand: 'Reading (Comprehension & Inference)',
         teacherExplanation:
-          'Direct literal retrieval: "Lily put her blue hat on the bed."',
+          'Direct literal retrieval: "She put her blue hat on the bed."',
       },
       {
         id: 'fdn-r3',
         part: 'reading',
         skill: 'Inference',
         miniPassage:
-          'When Mia opened her birthday box, she smiled widely and jumped up and down.',
+          'It was Mia’s birthday morning. When she opened her big box, she saw a new bike. Mia smiled widely and jumped up and down.',
         prompt: 'How did Mia feel?',
-        options: ['Sad', 'Sleepy', 'Very happy', 'Angry'],
+        options: ['Sad', 'Sleepy', 'Very happy', 'Cross'],
         correctIndex: 2,
         strand: 'Reading (Comprehension & Inference)',
         teacherExplanation:
@@ -123,20 +118,20 @@ export const BASELINE_TESTS: Record<BaselineLevel, BaselineYearTest> = {
         part: 'reading',
         skill: 'Inference',
         miniPassage:
-          'A loud bang of thunder shook the window. Tom hid behind the sofa with his hands over his ears.',
+          'The dark sky lit up with a bright flash. A loud bang of thunder shook the window. Tom hid behind the sofa with his hands over his ears.',
         prompt: 'How did Tom feel?',
-        options: ['Scared', 'Hungry', 'Proud', 'Bored'],
+        options: ['Scared', 'Hungry', 'Glad', 'Bored'],
         correctIndex: 0,
         strand: 'Reading (Comprehension & Inference)',
         teacherExplanation:
-          'Simple feeling inference: hiding behind the sofa and covering his ears after thunder shows Tom felt scared.',
+          'Simple feeling inference: hiding behind the sofa and covering his ears after loud thunder shows Tom felt scared.',
       },
       {
         id: 'fdn-r5',
         part: 'reading',
         skill: 'Vocabulary',
         miniPassage:
-          'The puppy was tiny. It could fit right inside Dad’s coat pocket.',
+          'Ben saw a tiny puppy at the farm. It was no bigger than his shoe. It could fit right inside Dad’s coat pocket.',
         prompt: 'What does "tiny" mean?',
         options: ['Very big', 'Very small', 'Very loud', 'Very fast'],
         correctIndex: 1,
@@ -252,8 +247,12 @@ export const BASELINE_TESTS: Record<BaselineLevel, BaselineYearTest> = {
     levelLabel: 'P4',
     title: 'Primary 4 Literacy Baseline Quick-Check',
     passageTitle: 'The Lost Lunchbox',
-    passage:
-      'On Tuesday morning, Finn ran through the school gate with his green bag swinging on his back. When the break bell rang, he looked inside his bag for his red lunchbox, but it was gone! Finn looked sad and checked under his coat peg in the hall. It was not there. Just then, Mrs Brady walked past holding a bright red box with a football sticker on the lid. "Did someone drop this by the bike shed?" she asked. Finn smiled widely and jumped up and down. "That is mine!" he said. He looked down and saw the zip on his bag was wide open. From that day on, Finn always shut his zip before walking to school.',
+    passage: [
+      'On Tuesday morning, Finn walked quickly through the school gate with his green bag on his back. When the bell rang for break, he looked inside his bag for his red lunchbox, but it was gone!',
+      'Finn looked sad and checked under his coat peg in the hallway. Nothing was there.',
+      'Just then, Mrs Brady came past holding a bright red box with a football sticker on the lid. "Did someone drop this by the bike shed?" she asked.',
+      'Finn smiled brightly and jumped up and down. "That is mine!" he said. He saw the zip on his bag was wide open, so he promised to always shut it before walking to school.',
+    ].join('\n\n'),
     questions: [
       // Part 1: Reading Comprehension (5 questions)
       {
@@ -290,14 +289,14 @@ export const BASELINE_TESTS: Record<BaselineLevel, BaselineYearTest> = {
         prompt: 'How did Finn feel when Mrs Brady held up the red box?',
         options: [
           'Cross and tired',
-          'Very happy and glad',
+          'Happy and glad',
           'Shy and quiet',
           'Bored and sleepy',
         ],
         correctIndex: 1,
         strand: 'Reading (Comprehension & Inference)',
         teacherExplanation:
-          'Accessible inference from concrete clues: Finn "smiled widely and jumped up and down", showing he felt very happy and glad.',
+          'Accessible inference from concrete clues: Finn "smiled brightly and jumped up and down", showing he felt happy and glad.',
       },
       {
         id: 'p4-r4',
@@ -329,7 +328,7 @@ export const BASELINE_TESTS: Record<BaselineLevel, BaselineYearTest> = {
         correctIndex: 0,
         strand: 'Reading (Comprehension & Inference)',
         teacherExplanation:
-          'Concrete cause-and-effect inference: Finn saw "the zip on his bag was wide open" and decided to shut it from then on.',
+          'Concrete cause-and-effect inference: Finn saw "the zip on his bag was wide open" and promised to always shut it.',
       },
 
       // Part 2: GPS (8 questions)
@@ -442,8 +441,12 @@ export const BASELINE_TESTS: Record<BaselineLevel, BaselineYearTest> = {
     levelLabel: 'P5',
     title: 'Primary 5 Literacy Baseline Quick-Check',
     passageTitle: 'The Rainy Harbour',
-    passage:
-      'Heavy rain tapped against the windows of the little harbour café while Aoife stirred her hot chocolate. Outside, fishing boats bobbed gently on the grey tide, their ropes creaking as the wind shifted. Across the pier, a bright yellow ferry sounded its deep horn and glided slowly toward the stone slipway. Aoife’s granda folded his soggy newspaper and tapped her arm. "Time to pull on your waterproofs, Captain," he laughed warmly. "If we hurry, we can still catch the early crossing before the mist rolls down the hills." Aoife grabbed her hood and grinned, glad the damp weather had not spoiled their island trip.',
+    passage: [
+      'Heavy rain tapped against the windows of the little harbour café while Aoife stirred her hot chocolate. Outside, fishing boats bobbed gently on the grey tide, their ropes creaking in the wind.',
+      'Across the pier, a bright yellow ferry sounded its deep horn and glided slowly toward the stone slipway.',
+      'Aoife’s granda folded his soggy newspaper and tapped her arm. "Time to pull on your waterproofs, Captain," he laughed warmly. "If we hurry, we can catch the early crossing before the mist rolls down the hills."',
+      'Aoife grabbed her hood and grinned, glad the damp weather had not spoiled their island trip.',
+    ].join('\n\n'),
     questions: [
       // Part 1: Reading Comprehension (5 questions)
       {
@@ -633,8 +636,12 @@ export const BASELINE_TESTS: Record<BaselineLevel, BaselineYearTest> = {
     levelLabel: 'P6',
     title: 'Primary 6 Literacy Baseline Quick-Check',
     passageTitle: 'The Orchard Sketchbook',
-    passage:
-      'Every autumn, Ciaran’s aunt let him help gather fallen apples at the back of the old orchard. While his younger sister raced between the trees filling baskets, Ciaran liked sitting on the low mossy wall with his charcoal pencil. He enjoyed sketching the twisted branches and the tiny wrens darting through the brambles. One misty afternoon, he spotted an iron gate half-buried behind a curtain of ivy. Its latch had rusted solid, yet faint lettering was still carved across the top arch. Ciaran stopped on the path and looked back toward the cottage where smoke curled from the chimney, making sure his aunt was nearby before stepping closer for a better look.',
+    passage: [
+      'Every autumn, Ciaran’s aunt let him help gather fallen apples at the back of the old orchard. While his younger sister raced between the trees filling baskets, Ciaran liked sitting on the mossy wall with his charcoal pencil.',
+      'He enjoyed sketching the twisted branches and the tiny wrens darting through the brambles.',
+      'One misty afternoon, he spotted an iron gate half-buried behind a curtain of ivy. Its latch had rusted solid, yet faint lettering was still carved across the top arch.',
+      'Ciaran stopped on the path and looked back toward the cottage where smoke curled from the chimney, making sure his aunt was nearby before stepping closer for a better look.',
+    ].join('\n\n'),
     questions: [
       // Part 1: Reading Comprehension (5 questions)
       {
@@ -838,8 +845,12 @@ export const BASELINE_TESTS: Record<BaselineLevel, BaselineYearTest> = {
     levelLabel: 'P7',
     title: 'Primary 7 Literacy Baseline Quick-Check',
     passageTitle: 'The Lighthouse Logbook',
-    passage:
-      'Although the automated beacon had replaced full-time lighthouse keepers decades earlier, Maeve’s great-uncle still volunteered to check the storm shutters along the headland after winter gales. Inside the circular watchroom, a leather-bound logbook lay open beneath a glass case. Its faded ink entries recorded wind speeds, passing cargo vessels, and the occasional rescue in rough seas. Maeve traced the neat handwriting from November 1962, where a keeper had noted simply: "Visibility scarcely twenty yards; lamp trimmed and steady." Standing by the thick curved window while Atlantic spray hissed against the stone below, Maeve felt a sudden respect for the quiet determination preserved on those yellowing pages.',
+    passage: [
+      'Although the automated beacon had replaced full-time lighthouse keepers decades earlier, Maeve’s great-uncle still volunteered to check the storm shutters along the headland after winter gales.',
+      'Inside the circular watchroom, a leather-bound logbook lay open beneath a glass case. Its faded ink entries recorded wind speeds, passing cargo vessels, and the occasional rescue in rough seas.',
+      'Maeve traced the neat handwriting from November 1962, where a keeper had noted simply: "Visibility scarcely twenty yards; lamp trimmed and steady."',
+      'Standing by the thick curved window while Atlantic spray hissed against the stone below, Maeve felt a sudden respect for the quiet determination preserved on those yellowing pages.',
+    ].join('\n\n'),
     questions: [
       // Part 1: Reading Comprehension (5 questions)
       {
