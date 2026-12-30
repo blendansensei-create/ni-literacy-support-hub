@@ -187,9 +187,11 @@ export type QuickCheckSuggestedTier =
   | 'Capable / Below Potential'
   | 'On Track';
 
+export type BaselineLevel = 'Foundation' | YearGroup;
+
 export interface InAppBaselineResult {
   date: string;
-  yearGroup: YearGroup;
+  yearGroup: BaselineLevel;
   readingScore: number;
   readingTotal: number;
   gpsScore: number;

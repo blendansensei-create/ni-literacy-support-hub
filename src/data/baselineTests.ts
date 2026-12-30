@@ -1,8 +1,8 @@
 import {
+  BaselineLevel,
   InAppBaselineResult,
   LiteracyStrandName,
   QuickCheckSuggestedTier,
-  YearGroup,
 } from '../types/literacy';
 
 export type BaselineQuestionStrand =
@@ -23,6 +23,8 @@ export interface BaselineTestQuestion {
   part: 'reading' | 'gps';
   skill?: ReadingSkillTag;
   gpsTopic?: GpsTopicTag;
+  /** Optional 1–2 sentence mini-passage shown per question (used in Foundation level). */
+  miniPassage?: string;
   prompt: string;
   options: [string, string, string, string];
   correctIndex: 0 | 1 | 2 | 3;
@@ -31,23 +33,227 @@ export interface BaselineTestQuestion {
 }
 
 export interface BaselineYearTest {
-  yearGroup: YearGroup;
+  yearGroup: BaselineLevel;
+  levelLabel: string;
   title: string;
   passageTitle: string;
   passage: string;
+  usesMiniPassages?: boolean;
   questions: BaselineTestQuestion[];
 }
 
-export const BASELINE_TESTS: Record<YearGroup, BaselineYearTest> = {
+export const BASELINE_LEVELS: Array<{
+  id: BaselineLevel;
+  shortLabel: string;
+  description: string;
+}> = [
+  {
+    id: 'Foundation',
+    shortLabel: 'Foundation (Easier Start)',
+    description: 'Short 1–2 sentence mini-passages & high-frequency words',
+  },
+  { id: 'P4', shortLabel: 'P4', description: 'Everyday P4 story & core GPS' },
+  { id: 'P5', shortLabel: 'P5', description: 'P5 comprehension & GPS' },
+  { id: 'P6', shortLabel: 'P6', description: 'P6 inference & GPS' },
+  { id: 'P7', shortLabel: 'P7', description: 'P7 stretch comprehension & GPS' },
+];
+
+export const BASELINE_TESTS: Record<BaselineLevel, BaselineYearTest> = {
+  // =========================================================================
+  // FOUNDATION (EASIER START) BASELINE QUICK-CHECK
+  // Designed for struggling readers working below year level:
+  // short sentences, high-frequency words, 1–2 sentence mini-passages per Q
+  // =========================================================================
+  Foundation: {
+    yearGroup: 'Foundation',
+    levelLabel: 'Foundation (Easier Start)',
+    title: 'Foundation (Easier Start) Literacy Quick-Check',
+    passageTitle: 'Short Reading Mini-Stories',
+    passage:
+      'Read each short 1–2 sentence mini-story carefully, or tap Read Aloud to listen.',
+    usesMiniPassages: true,
+    questions: [
+      // Part 1: Reading Comprehension (5 short mini-passage questions)
+      {
+        id: 'fdn-r1',
+        part: 'reading',
+        skill: 'Literal',
+        miniPassage:
+          'Sam has a big brown dog called Max. Max likes to run after a red ball in the park.',
+        prompt: 'What colour is the ball?',
+        options: ['Brown', 'Red', 'Blue', 'Green'],
+        correctIndex: 1,
+        strand: 'Reading (Comprehension & Inference)',
+        teacherExplanation:
+          'Direct literal retrieval: the text says Max runs after a "red ball" (Max is brown).',
+      },
+      {
+        id: 'fdn-r2',
+        part: 'reading',
+        skill: 'Literal',
+        miniPassage:
+          'Lily put her blue hat on the bed. Then she went to the kitchen for a glass of milk.',
+        prompt: 'Where did Lily put her hat?',
+        options: [
+          'In the kitchen',
+          'On the bed',
+          'In the park',
+          'Under the table',
+        ],
+        correctIndex: 1,
+        strand: 'Reading (Comprehension & Inference)',
+        teacherExplanation:
+          'Direct literal retrieval: "Lily put her blue hat on the bed."',
+      },
+      {
+        id: 'fdn-r3',
+        part: 'reading',
+        skill: 'Inference',
+        miniPassage:
+          'When Mia opened her birthday box, she smiled widely and jumped up and down.',
+        prompt: 'How did Mia feel?',
+        options: ['Sad', 'Sleepy', 'Very happy', 'Angry'],
+        correctIndex: 2,
+        strand: 'Reading (Comprehension & Inference)',
+        teacherExplanation:
+          'Simple feeling inference using concrete clues: "smiled widely" and "jumped up and down" show she felt very happy.',
+      },
+      {
+        id: 'fdn-r4',
+        part: 'reading',
+        skill: 'Inference',
+        miniPassage:
+          'A loud bang of thunder shook the window. Tom hid behind the sofa with his hands over his ears.',
+        prompt: 'How did Tom feel?',
+        options: ['Scared', 'Hungry', 'Proud', 'Bored'],
+        correctIndex: 0,
+        strand: 'Reading (Comprehension & Inference)',
+        teacherExplanation:
+          'Simple feeling inference: hiding behind the sofa and covering his ears after thunder shows Tom felt scared.',
+      },
+      {
+        id: 'fdn-r5',
+        part: 'reading',
+        skill: 'Vocabulary',
+        miniPassage:
+          'The puppy was tiny. It could fit right inside Dad’s coat pocket.',
+        prompt: 'What does "tiny" mean?',
+        options: ['Very big', 'Very small', 'Very loud', 'Very fast'],
+        correctIndex: 1,
+        strand: 'Reading (Comprehension & Inference)',
+        teacherExplanation:
+          'Everyday vocabulary in context: fitting inside a coat pocket shows "tiny" means very small.',
+      },
+
+      // Part 2: Foundational GPS (8 accessible questions)
+      {
+        id: 'fdn-g1',
+        part: 'gps',
+        gpsTopic: 'Punctuation',
+        prompt: 'Which sentence starts with a capital letter and ends with a full stop?',
+        options: [
+          'the cat sat on the mat',
+          'The cat sat on the mat.',
+          'the Cat sat on the mat.',
+          'The cat sat on the mat',
+        ],
+        correctIndex: 1,
+        strand: 'Writing (Grammar, Punctuation & Spelling / GPS)',
+        teacherExplanation:
+          'Sentence boundaries: a telling sentence begins with a capital letter ("The") and ends with a full stop (.).',
+      },
+      {
+        id: 'fdn-g2',
+        part: 'gps',
+        gpsTopic: 'Punctuation',
+        prompt: 'Which mark goes at the end of this question?\nCan we go out to play___',
+        options: ['.', '?', ',', '!'],
+        correctIndex: 1,
+        strand: 'Writing (Grammar, Punctuation & Spelling / GPS)',
+        teacherExplanation:
+          'Asking sentences ("Can we...") end with a question mark (?).',
+      },
+      {
+        id: 'fdn-g3',
+        part: 'gps',
+        gpsTopic: 'Tense',
+        prompt: 'Pick the word that shows it happened yesterday:\nYesterday, Jack ___ at the park.',
+        options: ['play', 'played', 'plays', 'playing'],
+        correctIndex: 1,
+        strand: 'Writing (Grammar, Punctuation & Spelling / GPS)',
+        teacherExplanation:
+          'Regular past tense adds "-ed" ("played") for something that happened yesterday.',
+      },
+      {
+        id: 'fdn-g4',
+        part: 'gps',
+        gpsTopic: 'Homophones',
+        prompt: 'Pick the right number word:\nI have ___ red pencils in my tray.',
+        options: ['to', 'two', 'too', 'toe'],
+        correctIndex: 1,
+        strand: 'Writing (Grammar, Punctuation & Spelling / GPS)',
+        teacherExplanation:
+          '"Two" is the number 2; "to" and "too" have different jobs.',
+      },
+      {
+        id: 'fdn-g5',
+        part: 'gps',
+        gpsTopic: 'Prefixes & Suffixes',
+        prompt: 'Which word means more than one dog?',
+        options: ['dog', 'dogs', 'doged', 'doging'],
+        correctIndex: 1,
+        strand: 'Writing (Grammar, Punctuation & Spelling / GPS)',
+        teacherExplanation:
+          'Adding the suffix "-s" makes regular nouns plural ("dogs").',
+      },
+      {
+        id: 'fdn-g6',
+        part: 'gps',
+        gpsTopic: 'Spelling',
+        prompt: 'Which word is spelled the right way?',
+        options: ['sed', 'said', 'siad', 'sayd'],
+        correctIndex: 1,
+        strand: 'Writing (Grammar, Punctuation & Spelling / GPS)',
+        teacherExplanation:
+          'Core First 100 tricky word: "said" (s-a-i-d).',
+      },
+      {
+        id: 'fdn-g7',
+        part: 'gps',
+        gpsTopic: 'Spelling',
+        prompt: 'Pick the right spelling:\n___ went to the shop with Mum.',
+        options: ['Thay', 'They', 'Thei', 'Tey'],
+        correctIndex: 1,
+        strand: 'Writing (Grammar, Punctuation & Spelling / GPS)',
+        teacherExplanation:
+          'Core First 100 high-frequency word: "They" (t-h-e-y).',
+      },
+      {
+        id: 'fdn-g8',
+        part: 'gps',
+        gpsTopic: 'Prefixes & Suffixes',
+        prompt: 'Which word means NOT well?',
+        options: ['unwell', 'rewell', 'wellest', 'welled'],
+        correctIndex: 0,
+        strand: 'Writing (Grammar, Punctuation & Spelling / GPS)',
+        teacherExplanation:
+          'Adding "un-" to the start of "well" makes the opposite: "unwell".',
+      },
+    ],
+  },
+
   // =========================================================================
   // PRIMARY 4 BASELINE QUICK-CHECK
+  // Clear, familiar, everyday P4 vocabulary & concrete physical clues.
+  // No inference question relies on knowing an obscure/literary verb.
   // =========================================================================
   P4: {
     yearGroup: 'P4',
+    levelLabel: 'P4',
     title: 'Primary 4 Literacy Baseline Quick-Check',
     passageTitle: 'The Lost Lunchbox',
     passage:
-      'On Tuesday morning, Finn hurried through the school gates with his green backpack swinging on one shoulder. When the bell rang for break, he reached inside his bag for his red lunchbox, but it was not there. Finn frowned and checked under his coat peg in the corridor. Nothing! Just then, Mrs Brady came past carrying a shiny red box with a tiny football sticker on the lid. "Did someone drop this by the bicycle shed?" she asked with a warm smile. Finn beamed and raised his hand. He promised himself he would always zip his bag tightly before walking to school.',
+      'On Tuesday morning, Finn ran through the school gate with his green bag swinging on his back. When the break bell rang, he looked inside his bag for his red lunchbox, but it was gone! Finn looked sad and checked under his coat peg in the hall. It was not there. Just then, Mrs Brady walked past holding a bright red box with a football sticker on the lid. "Did someone drop this by the bike shed?" she asked. Finn smiled widely and jumped up and down. "That is mine!" he said. He looked down and saw the zip on his bag was wide open. From that day on, Finn always shut his zip before walking to school.',
     questions: [
       // Part 1: Reading Comprehension (5 questions)
       {
@@ -59,7 +265,7 @@ export const BASELINE_TESTS: Record<YearGroup, BaselineYearTest> = {
         correctIndex: 1,
         strand: 'Reading (Comprehension & Inference)',
         teacherExplanation:
-          'Literal retrieval: the text states Finn reached for his "red lunchbox" (his backpack was green).',
+          'Literal retrieval: the story says Finn looked for his "red lunchbox" (his bag was green).',
       },
       {
         id: 'p4-r2',
@@ -67,63 +273,63 @@ export const BASELINE_TESTS: Record<YearGroup, BaselineYearTest> = {
         skill: 'Literal',
         prompt: 'Where did Mrs Brady find the lunchbox?',
         options: [
-          'Under the coat peg',
+          'Under his coat peg',
           'In the classroom',
-          'By the bicycle shed',
+          'By the bike shed',
           'On the football pitch',
         ],
         correctIndex: 2,
         strand: 'Reading (Comprehension & Inference)',
         teacherExplanation:
-          'Literal retrieval: Mrs Brady asks, "Did someone drop this by the bicycle shed?"',
+          'Literal retrieval: Mrs Brady asks, "Did someone drop this by the bike shed?"',
       },
       {
         id: 'p4-r3',
         part: 'reading',
         skill: 'Inference',
-        prompt: 'How did Finn feel when he saw Mrs Brady holding the red box?',
+        prompt: 'How did Finn feel when Mrs Brady held up the red box?',
         options: [
           'Cross and tired',
-          'Happy and relieved',
-          'Worried and shy',
+          'Very happy and glad',
+          'Shy and quiet',
           'Bored and sleepy',
         ],
         correctIndex: 1,
         strand: 'Reading (Comprehension & Inference)',
         teacherExplanation:
-          'Inference from action: "Finn beamed and raised his hand" shows relief and happiness.',
+          'Accessible inference from concrete clues: Finn "smiled widely and jumped up and down", showing he felt very happy and glad.',
       },
       {
         id: 'p4-r4',
         part: 'reading',
         skill: 'Vocabulary',
-        prompt: 'In the story, the word "beamed" means that Finn...',
+        prompt: 'In the story, Finn "checked under his coat peg". What does "checked" mean?',
         options: [
-          'shouted loudly',
-          'ran very fast',
-          'smiled brightly',
-          'looked confused',
+          'Looked carefully to see if it was there',
+          'Painted it a new colour',
+          'Sat down to eat his lunch',
+          'Ran outside to play football',
         ],
-        correctIndex: 2,
+        correctIndex: 0,
         strand: 'Reading (Comprehension & Inference)',
         teacherExplanation:
-          'Vocabulary in context: "beamed" means gave a big, bright smile.',
+          'Everyday P4 vocabulary: "checked" means looked carefully to find out if his lunchbox was under the peg.',
       },
       {
         id: 'p4-r5',
         part: 'reading',
         skill: 'Inference',
-        prompt: 'Why did the lunchbox probably fall out of Finn’s bag?',
+        prompt: 'Why did the lunchbox fall out of Finn’s bag?',
         options: [
-          'His bag was not zipped shut',
-          'The box was too small',
-          'Someone hid it as a joke',
-          'He left it on the kitchen table',
+          'The zip on his bag was left open',
+          'The lunchbox was too big for his coat peg',
+          'Mrs Brady hid it by the shed',
+          'He left it at home on the table',
         ],
         correctIndex: 0,
         strand: 'Reading (Comprehension & Inference)',
         teacherExplanation:
-          'Inference: at the end, Finn promises he will "always zip his bag tightly", implying it had been left open.',
+          'Concrete cause-and-effect inference: Finn saw "the zip on his bag was wide open" and decided to shut it from then on.',
       },
 
       // Part 2: GPS (8 questions)
@@ -131,18 +337,18 @@ export const BASELINE_TESTS: Record<YearGroup, BaselineYearTest> = {
         id: 'p4-g1',
         part: 'gps',
         gpsTopic: 'Tense',
-        prompt: 'Choose the right past-tense verb: Yesterday, we ___ to the park after school.',
+        prompt: 'Pick the right past-tense word:\nYesterday, we ___ to the park after school.',
         options: ['walk', 'walked', 'walking', 'walks'],
         correctIndex: 1,
         strand: 'Writing (Grammar, Punctuation & Spelling / GPS)',
         teacherExplanation:
-          'Regular past tense: "Yesterday" signals the past-tense form "walked".',
+          'Regular past tense: "Yesterday" tells us to use "walked".',
       },
       {
         id: 'p4-g2',
         part: 'gps',
         gpsTopic: 'Punctuation',
-        prompt: 'Which sentence has the right end punctuation?',
+        prompt: 'Which sentence has the right punctuation at the end?',
         options: [
           'Where did you put your reading book.',
           'Where did you put your reading book!',
@@ -152,62 +358,62 @@ export const BASELINE_TESTS: Record<YearGroup, BaselineYearTest> = {
         correctIndex: 2,
         strand: 'Writing (Grammar, Punctuation & Spelling / GPS)',
         teacherExplanation:
-          'Question punctuation: sentences starting with "Where" that ask for information end with a question mark.',
+          'Question punctuation: sentences starting with "Where" that ask something end with a question mark (?).',
       },
       {
         id: 'p4-g3',
         part: 'gps',
         gpsTopic: 'Homophones',
-        prompt: 'Pick the right word to finish the sentence: I can ___ the birds singing outside.',
+        prompt: 'Pick the right word to finish the sentence:\nI can ___ the birds singing outside.',
         options: ['here', 'hear', 'hair', 'hare'],
         correctIndex: 1,
         strand: 'Writing (Grammar, Punctuation & Spelling / GPS)',
         teacherExplanation:
-          'Homophones: "hear" (contains "ear") relates to listening; "here" is a place.',
+          'Homophones: "hear" (has "ear" inside it) is about listening; "here" is a place.',
       },
       {
         id: 'p4-g4',
         part: 'gps',
         gpsTopic: 'Prefixes & Suffixes',
-        prompt: 'Add a prefix to "happy" to make a word meaning NOT happy.',
+        prompt: 'Which word means NOT happy?',
         options: ['rehappy', 'unhappy', 'dishappy', 'prehappy'],
         correctIndex: 1,
         strand: 'Writing (Grammar, Punctuation & Spelling / GPS)',
         teacherExplanation:
-          'Prefix "un-" reverses the meaning of the root adjective "happy" to "unhappy".',
+          'Prefix "un-" changes "happy" to its opposite: "unhappy".',
       },
       {
         id: 'p4-g5',
         part: 'gps',
         gpsTopic: 'Spelling',
-        prompt: 'Which high-frequency word is spelled correctly?',
+        prompt: 'Which word is spelled correctly?',
         options: ['becos', 'becuase', 'because', 'becauze'],
         correctIndex: 2,
         strand: 'Writing (Grammar, Punctuation & Spelling / GPS)',
         teacherExplanation:
-          'Key KS1/P4 high-frequency spelling: "because".',
+          'Key P4 high-frequency spelling: "because".',
       },
       {
         id: 'p4-g6',
         part: 'gps',
         gpsTopic: 'Punctuation',
-        prompt: 'Which sentence uses capital letters correctly?',
+        prompt: 'Which sentence uses capital letters in all the right places?',
         options: [
-          'on friday, sam visited belfast.',
-          'On Friday, Sam visited Belfast.',
-          'On friday, Sam visited belfast.',
-          'On Friday, sam visited Belfast.',
+          'on friday, sam went to belfast.',
+          'On Friday, Sam went to Belfast.',
+          'On friday, Sam went to belfast.',
+          'On Friday, sam went to Belfast.',
         ],
         correctIndex: 1,
         strand: 'Writing (Grammar, Punctuation & Spelling / GPS)',
         teacherExplanation:
-          'Capital letters are needed for sentence starts, days of the week (Friday), names (Sam), and places (Belfast).',
+          'Capital letters are needed for sentence starts, days (Friday), names (Sam), and places (Belfast).',
       },
       {
         id: 'p4-g7',
         part: 'gps',
         gpsTopic: 'Prefixes & Suffixes',
-        prompt: 'Choose the best suffix to show someone is FULL OF care: Mia is a ___ painter.',
+        prompt: 'Pick the word that means FULL OF care:\nMia is a ___ painter.',
         options: ['careless', 'careful', 'cared', 'caringly'],
         correctIndex: 1,
         strand: 'Writing (Grammar, Punctuation & Spelling / GPS)',
@@ -218,12 +424,12 @@ export const BASELINE_TESTS: Record<YearGroup, BaselineYearTest> = {
         id: 'p4-g8',
         part: 'gps',
         gpsTopic: 'Spelling',
-        prompt: 'Choose the correct spelling of the word in this sentence: The ___ played in the yard.',
+        prompt: 'Pick the right spelling:\nThe ___ played together in the yard.',
         options: ['freinds', 'frends', 'friends', 'frinds'],
         correctIndex: 2,
         strand: 'Writing (Grammar, Punctuation & Spelling / GPS)',
         teacherExplanation:
-          'Common P4 tricky vowel spelling: "friends" (i before e — "fri-end").',
+          'Common P4 tricky vowel spelling: "friends" (fri-end).',
       },
     ],
   },
@@ -233,10 +439,11 @@ export const BASELINE_TESTS: Record<YearGroup, BaselineYearTest> = {
   // =========================================================================
   P5: {
     yearGroup: 'P5',
+    levelLabel: 'P5',
     title: 'Primary 5 Literacy Baseline Quick-Check',
     passageTitle: 'The Rainy Harbour',
     passage:
-      'Heavy rain drummed against the windows of the little harbour café while Aoife stirred her hot chocolate. Outside, fishing boats bobbed gently on the grey tide, their ropes creaking as the wind shifted. Across the pier, a bright yellow ferry sounded its deep horn and glided slowly toward the stone slipway. Aoife’s granda folded his soggy newspaper and tapped her elbow. "Time to pull on your waterproofs, Captain," he chuckled. "If we hurry, we can still catch the early crossing before the mist rolls down the hills." Aoife grabbed her hood and grinned, glad the damp weather had not spoiled their island trip.',
+      'Heavy rain tapped against the windows of the little harbour café while Aoife stirred her hot chocolate. Outside, fishing boats bobbed gently on the grey tide, their ropes creaking as the wind shifted. Across the pier, a bright yellow ferry sounded its deep horn and glided slowly toward the stone slipway. Aoife’s granda folded his soggy newspaper and tapped her arm. "Time to pull on your waterproofs, Captain," he laughed warmly. "If we hurry, we can still catch the early crossing before the mist rolls down the hills." Aoife grabbed her hood and grinned, glad the damp weather had not spoiled their island trip.',
     questions: [
       // Part 1: Reading Comprehension (5 questions)
       {
@@ -291,7 +498,7 @@ export const BASELINE_TESTS: Record<YearGroup, BaselineYearTest> = {
         correctIndex: 2,
         strand: 'Reading (Comprehension & Inference)',
         teacherExplanation:
-          'Inference: Granda "chuckled" and used an affectionate nickname linked to going on a boat.',
+          'Inference: Granda "laughed warmly" and used a playful nickname linked to going on a boat.',
       },
       {
         id: 'p5-r5',
@@ -307,7 +514,7 @@ export const BASELINE_TESTS: Record<YearGroup, BaselineYearTest> = {
         correctIndex: 0,
         strand: 'Reading (Comprehension & Inference)',
         teacherExplanation:
-          'Literal/inferential link: Granda mentions catching the early crossing "before the mist rolls down the hills".',
+          'Cause-and-effect link: Granda mentions catching the early crossing "before the mist rolls down the hills".',
       },
 
       // Part 2: GPS (8 questions)
@@ -315,7 +522,7 @@ export const BASELINE_TESTS: Record<YearGroup, BaselineYearTest> = {
         id: 'p5-g1',
         part: 'gps',
         gpsTopic: 'Tense',
-        prompt: 'Choose the correct irregular past-tense verb: Last week, Conor ___ a great adventure story.',
+        prompt: 'Choose the correct irregular past-tense verb:\nLast week, Conor ___ a great adventure story.',
         options: ['writed', 'wrote', 'writes', 'writing'],
         correctIndex: 1,
         strand: 'Writing (Grammar, Punctuation & Spelling / GPS)',
@@ -342,7 +549,7 @@ export const BASELINE_TESTS: Record<YearGroup, BaselineYearTest> = {
         id: 'p5-g3',
         part: 'gps',
         gpsTopic: 'Homophones',
-        prompt: 'Choose the right word: The pupils left ___ reading folders on the shelf.',
+        prompt: 'Choose the right word:\nThe pupils left ___ reading folders on the shelf.',
         options: ['there', 'they’re', 'their', 'theirs'],
         correctIndex: 2,
         strand: 'Writing (Grammar, Punctuation & Spelling / GPS)',
@@ -380,7 +587,7 @@ export const BASELINE_TESTS: Record<YearGroup, BaselineYearTest> = {
         id: 'p5-g6',
         part: 'gps',
         gpsTopic: 'Spelling',
-        prompt: 'Choose the correctly spelled word: We borrowed three books from the school ___.',
+        prompt: 'Choose the correctly spelled word:\nWe borrowed three books from the school ___.',
         options: ['libary', 'libery', 'library', 'librery'],
         correctIndex: 2,
         strand: 'Writing (Grammar, Punctuation & Spelling / GPS)',
@@ -419,13 +626,15 @@ export const BASELINE_TESTS: Record<YearGroup, BaselineYearTest> = {
 
   // =========================================================================
   // PRIMARY 6 BASELINE QUICK-CHECK
+  // Decoupled inference and vocabulary so no item stacks obscure vocab on inference
   // =========================================================================
   P6: {
     yearGroup: 'P6',
+    levelLabel: 'P6',
     title: 'Primary 6 Literacy Baseline Quick-Check',
     passageTitle: 'The Orchard Sketchbook',
     passage:
-      'Every autumn, Ciaran’s aunt let him help gather windfall apples at the back of the old orchard. While his younger sister raced between the trees filling baskets, Ciaran preferred to perch on the low mossy wall with his charcoal pencil. He liked sketching the twisted branches and the tiny wrens darting through the brambles. One misty afternoon, he noticed an iron gate half-buried behind a curtain of ivy. Its latch had rusted solid, yet faint lettering was still carved across the top arch. Ciaran hesitated, glancing back toward the cottage where smoke curled steadily from the chimney. He slipped his sketchbook into his coat pocket and stepped closer for a better look.',
+      'Every autumn, Ciaran’s aunt let him help gather fallen apples at the back of the old orchard. While his younger sister raced between the trees filling baskets, Ciaran liked sitting on the low mossy wall with his charcoal pencil. He enjoyed sketching the twisted branches and the tiny wrens darting through the brambles. One misty afternoon, he spotted an iron gate half-buried behind a curtain of ivy. Its latch had rusted solid, yet faint lettering was still carved across the top arch. Ciaran stopped on the path and looked back toward the cottage where smoke curled from the chimney, making sure his aunt was nearby before stepping closer for a better look.',
     questions: [
       // Part 1: Reading Comprehension (5 questions)
       {
@@ -480,9 +689,9 @@ export const BASELINE_TESTS: Record<YearGroup, BaselineYearTest> = {
         id: 'p6-r4',
         part: 'reading',
         skill: 'Inference',
-        prompt: 'Why did Ciaran glance back toward the cottage before stepping closer?',
+        prompt: 'Why did Ciaran stop and look back toward the cottage before stepping closer?',
         options: [
-          'He was checking for safety and feeling a little cautious',
+          'He was feeling cautious and checking his aunt was still nearby',
           'He wanted to show his sister a bird',
           'He had forgotten where he left his basket',
           'He was tired and wanted to go straight inside',
@@ -490,18 +699,23 @@ export const BASELINE_TESTS: Record<YearGroup, BaselineYearTest> = {
         correctIndex: 0,
         strand: 'Reading (Comprehension & Inference)',
         teacherExplanation:
-          'Inference from character behaviour: "hesitated, glancing back" signals curiosity mixed with caution.',
+          'Inference from clear behaviour: stopping and checking his aunt was nearby shows curiosity mixed with sensible caution.',
       },
       {
         id: 'p6-r5',
         part: 'reading',
         skill: 'Vocabulary',
-        prompt: 'Which word is closest in meaning to "hesitated"?',
-        options: ['Sprinted', 'Paused uncertainly', 'Shouted eagerly', 'Laughed loudly'],
+        prompt: 'What does "faint" tell us about the lettering carved across the arch?',
+        options: [
+          'It was painted bright red',
+          'It was pale, worn, and hard to make out',
+          'It had just been carved that morning',
+          'It was written in giant gold letters',
+        ],
         correctIndex: 1,
         strand: 'Reading (Comprehension & Inference)',
         teacherExplanation:
-          'Vocabulary: "hesitated" means paused briefly because of uncertainty.',
+          'Vocabulary in context: "faint lettering" means dim or faded with age and weather.',
       },
 
       // Part 2: GPS (8 questions)
@@ -525,7 +739,7 @@ export const BASELINE_TESTS: Record<YearGroup, BaselineYearTest> = {
         id: 'p6-g2',
         part: 'gps',
         gpsTopic: 'Homophones',
-        prompt: 'Select the right word: The cyclist checked the ___ before going down the steep hill.',
+        prompt: 'Select the right word:\nThe cyclist checked the ___ before going down the steep hill.',
         options: ['breaks', 'brakes', 'bakes', 'bricks'],
         correctIndex: 1,
         strand: 'Writing (Grammar, Punctuation & Spelling / GPS)',
@@ -595,7 +809,7 @@ export const BASELINE_TESTS: Record<YearGroup, BaselineYearTest> = {
         id: 'p6-g7',
         part: 'gps',
         gpsTopic: 'Prefixes & Suffixes',
-        prompt: 'Choose the right suffix to turn the verb "decide" into a noun: Making a fair ___ took time.',
+        prompt: 'Choose the right suffix to turn the verb "decide" into a noun:\nMaking a fair ___ took time.',
         options: ['deciding', 'decision', 'decidable', 'decidedly'],
         correctIndex: 1,
         strand: 'Writing (Grammar, Punctuation & Spelling / GPS)',
@@ -606,7 +820,7 @@ export const BASELINE_TESTS: Record<YearGroup, BaselineYearTest> = {
         id: 'p6-g8',
         part: 'gps',
         gpsTopic: 'Spelling',
-        prompt: 'Choose the correctly spelled word: We need to ___ our desks before the quiz.',
+        prompt: 'Choose the correctly spelled word:\nWe need to ___ our desks before the quiz.',
         options: ['seperate', 'separate', 'seperete', 'saparate'],
         correctIndex: 1,
         strand: 'Writing (Grammar, Punctuation & Spelling / GPS)',
@@ -621,6 +835,7 @@ export const BASELINE_TESTS: Record<YearGroup, BaselineYearTest> = {
   // =========================================================================
   P7: {
     yearGroup: 'P7',
+    levelLabel: 'P7',
     title: 'Primary 7 Literacy Baseline Quick-Check',
     passageTitle: 'The Lighthouse Logbook',
     passage:
@@ -668,7 +883,7 @@ export const BASELINE_TESTS: Record<YearGroup, BaselineYearTest> = {
         correctIndex: 1,
         strand: 'Reading (Comprehension & Inference)',
         teacherExplanation:
-          'Inference: despite terrible visibility, the understated report shows calm professionalism and reliability.',
+          'Inference: despite terrible weather, the calm report shows steadiness and reliability.',
       },
       {
         id: 'p7-r4',
@@ -724,7 +939,7 @@ export const BASELINE_TESTS: Record<YearGroup, BaselineYearTest> = {
         id: 'p7-g2',
         part: 'gps',
         gpsTopic: 'Homophones',
-        prompt: 'Choose the right word: We need to ___ our persuasive speeches before Friday’s assembly.',
+        prompt: 'Choose the right word:\nWe need to ___ our persuasive speeches before Friday’s assembly.',
         options: ['practice', 'practise', 'practis', 'practiced'],
         correctIndex: 1,
         strand: 'Writing (Grammar, Punctuation & Spelling / GPS)',
@@ -778,7 +993,7 @@ export const BASELINE_TESTS: Record<YearGroup, BaselineYearTest> = {
         id: 'p7-g6',
         part: 'gps',
         gpsTopic: 'Homophones',
-        prompt: 'Choose the right word: Heavy rainfall can ___ the pitch before Saturday’s match.',
+        prompt: 'Choose the right word:\nHeavy rainfall can ___ the pitch before Saturday’s match.',
         options: ['effect', 'affect', 'affection', 'effective'],
         correctIndex: 1,
         strand: 'Writing (Grammar, Punctuation & Spelling / GPS)',
@@ -816,8 +1031,10 @@ export const BASELINE_TESTS: Record<YearGroup, BaselineYearTest> = {
   },
 };
 
-export function getBaselineTestForYear(yearGroup: YearGroup): BaselineYearTest {
-  return BASELINE_TESTS[yearGroup] ?? BASELINE_TESTS.P5;
+export function getBaselineTestForYear(
+  level: BaselineLevel,
+): BaselineYearTest {
+  return BASELINE_TESTS[level] ?? BASELINE_TESTS.P5;
 }
 
 export function scoreBaselineTest(

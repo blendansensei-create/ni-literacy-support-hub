@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Award,
   BookOpen,
@@ -12,14 +12,18 @@ import {
   EyeOff,
   Save,
   Sparkles,
+  Square,
+  Volume2,
   X,
   XCircle,
 } from 'lucide-react';
 import {
+  BaselineTestQuestion,
   getBaselineTestForYear,
   scoreBaselineTest,
 } from '../data/baselineTests';
 import {
+  BaselineLevel,
   Group,
   InAppBaselineResult,
   Pupil,
@@ -45,6 +49,27 @@ type ModalStage = 'setup' | 'quiz' | 'complete';
 const YEAR_GROUPS: YearGroup[] = ['P4', 'P5', 'P6', 'P7'];
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
 
+function sanitizeForSpeech(text: string): string {
+  return text
+    .replace(/_{2,}/g, ' blank ')
+    .replace(/\n+/g, '. ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function buildQuestionSpeechText(q: BaselineTestQuestion): string {
+  const promptSpeech = sanitizeForSpeech(q.prompt);
+  // Skip speaking phonetic misspellings or bare punctuation marks aloud
+  const isBareSymbolOptions = q.options.every((opt) => opt.trim().length <= 2);
+  if (q.gpsTopic === 'Spelling' || isBareSymbolOptions) {
+    return promptSpeech;
+  }
+  const optionsSpeech = q.options
+    .map((opt, idx) => `${OPTION_LETTERS[idx]}: ${sanitizeForSpeech(opt)}`)
+    .join('. ');
+  return `${promptSpeech}. ${optionsSpeech}`;
+}
+
 export function BaselineTestModal({
   isOpen,
   initialPupil,
@@ -60,13 +85,13 @@ export function BaselineTestModal({
   }, [groups]);
 
   const defaultPupil = initialPupil ?? pupils[0] ?? null;
-  const defaultYear: YearGroup =
+  const defaultYear: BaselineLevel =
     (defaultPupil && groupMap.get(defaultPupil.groupId)?.yearGroup) ?? 'P5';
 
   const [selectedPupilId, setSelectedPupilId] = useState<string>(
     defaultPupil?.id ?? '',
   );
-  const [selectedYear, setSelectedYear] = useState<YearGroup>(defaultYear);
+  const [selectedLevel, setSelectedLevel] = useState<BaselineLevel>(defaultYear);
   const [stage, setStage] = useState<ModalStage>('setup');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -75,12 +100,63 @@ export function BaselineTestModal({
   const [applySuggestions, setApplySuggestions] = useState<boolean>(
     !(typeof defaultPupil?.sas === 'number' && defaultPupil.sas > 0),
   );
+  const [speakingKey, setSpeakingKey] = useState<string | null>(null);
 
-  if (!isOpen) return null;
+  const speechSupported =
+    typeof window !== 'undefined' && 'speechSynthesis' in window;
+
+  const stopSpeech = useCallback(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // Ignore browser speech errors
+      }
+    }
+    setSpeakingKey(null);
+  }, []);
+
+  const handleToggleSpeech = useCallback(
+    (key: string, text: string) => {
+      if (!speechSupported) return;
+      if (speakingKey === key) {
+        stopSpeech();
+        return;
+      }
+      try {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'en-GB';
+        utterance.rate = 0.88;
+        utterance.onend = () => {
+          setSpeakingKey((curr) => (curr === key ? null : curr));
+        };
+        utterance.onerror = () => {
+          setSpeakingKey((curr) => (curr === key ? null : curr));
+        };
+        setSpeakingKey(key);
+        window.speechSynthesis.speak(utterance);
+      } catch {
+        setSpeakingKey(null);
+      }
+    },
+    [speechSupported, speakingKey, stopSpeech],
+  );
+
+  // Stop any read-aloud speech when changing question, changing stage, or unmounting
+  useEffect(() => {
+    stopSpeech();
+  }, [currentIndex, stage, isOpen, stopSpeech]);
+
+  useEffect(() => {
+    return () => {
+      stopSpeech();
+    };
+  }, [stopSpeech]);
 
   const activePupil =
     pupils.find((p) => p.id === selectedPupilId) ?? pupils[0] ?? null;
-  const test = getBaselineTestForYear(selectedYear);
+  const test = getBaselineTestForYear(selectedLevel);
   const questions = test.questions;
   const currentQuestion = questions[currentIndex];
   const answeredCount = Object.keys(answers).length;
@@ -94,12 +170,21 @@ export function BaselineTestModal({
     [test, answers],
   );
 
+  if (!isOpen) return null;
+
+  const handleCloseModal = () => {
+    stopSpeech();
+    onClose();
+  };
+
   const handlePupilSelectChange = (nextId: string) => {
     setSelectedPupilId(nextId);
     const nextPupil = pupils.find((p) => p.id === nextId);
     if (nextPupil) {
       const grpYear = groupMap.get(nextPupil.groupId)?.yearGroup;
-      if (grpYear) setSelectedYear(grpYear);
+      if (grpYear && selectedLevel !== 'Foundation') {
+        setSelectedLevel(grpYear);
+      }
       setApplySuggestions(
         !(typeof nextPupil.sas === 'number' && nextPupil.sas > 0),
       );
@@ -108,6 +193,7 @@ export function BaselineTestModal({
 
   const handleStartQuiz = () => {
     if (!activePupil) return;
+    stopSpeech();
     setAnswers({});
     setCurrentIndex(0);
     setShowTeacherResults(false);
@@ -124,6 +210,7 @@ export function BaselineTestModal({
   };
 
   const handleNextOrFinish = () => {
+    stopSpeech();
     if (isLastQuestion) {
       setStage('complete');
       return;
@@ -133,6 +220,7 @@ export function BaselineTestModal({
 
   const handleSaveAndClose = () => {
     if (!activePupil) return;
+    stopSpeech();
     const { readingPercent: _rp, gpsPercent: _gp, ...resultToSave } = scored;
     void _rp;
     void _gp;
@@ -164,7 +252,7 @@ export function BaselineTestModal({
                 className="font-display text-base sm:text-lg font-bold text-[#1E293B] truncate"
               >
                 {stage === 'quiz'
-                  ? `${test.yearGroup} Literacy Quick-Check`
+                  ? `${test.levelLabel} Literacy Quick-Check`
                   : 'Interactive Literacy Baseline Quick-Check'}
               </h2>
               <p className="text-xs text-slate-600 truncate">
@@ -177,7 +265,7 @@ export function BaselineTestModal({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleCloseModal}
             aria-label="Close Baseline Quick-Check"
             className="p-2 rounded-xl text-slate-500 hover:text-[#1E293B] hover:bg-amber-100/80 transition-colors cursor-pointer shrink-0"
           >
@@ -238,23 +326,53 @@ export function BaselineTestModal({
 
                   <div>
                     <span className="block text-xs font-bold text-slate-700 mb-1.5">
-                      Year Group Test Level
+                      Test Level (Includes Easier Start)
                     </span>
-                    <div className="grid grid-cols-4 gap-2">
-                      {YEAR_GROUPS.map((yg) => (
-                        <button
-                          key={yg}
-                          type="button"
-                          onClick={() => setSelectedYear(yg)}
-                          className={`py-2.5 rounded-xl text-sm font-bold border transition-all cursor-pointer ${
-                            selectedYear === yg
-                              ? 'bg-[#14532D] text-white border-[#14532D] shadow-xs'
-                              : 'bg-white text-[#1E293B] border-amber-200 hover:bg-amber-50'
-                          }`}
-                        >
-                          {yg}
-                        </button>
-                      ))}
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedLevel('Foundation')}
+                        className={`w-full px-3.5 py-2.5 rounded-xl text-left border transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                          selectedLevel === 'Foundation'
+                            ? 'bg-[#14532D] text-white border-[#14532D] shadow-xs'
+                            : 'bg-amber-50/80 text-[#1E293B] border-amber-300/90 hover:bg-amber-100/70'
+                        }`}
+                      >
+                        <div>
+                          <span className="text-sm font-bold block">
+                            Foundation (Easier Start)
+                          </span>
+                          <span
+                            className={`text-[11px] block ${
+                              selectedLevel === 'Foundation'
+                                ? 'text-emerald-100'
+                                : 'text-slate-600'
+                            }`}
+                          >
+                            1–2 sentence mini-stories &amp; high-frequency words
+                          </span>
+                        </div>
+                        {selectedLevel === 'Foundation' && (
+                          <Check className="w-4 h-4 shrink-0" />
+                        )}
+                      </button>
+
+                      <div className="grid grid-cols-4 gap-2">
+                        {YEAR_GROUPS.map((yg) => (
+                          <button
+                            key={yg}
+                            type="button"
+                            onClick={() => setSelectedLevel(yg)}
+                            className={`py-2.5 rounded-xl text-sm font-bold border transition-all cursor-pointer ${
+                              selectedLevel === yg
+                                ? 'bg-[#14532D] text-white border-[#14532D] shadow-xs'
+                                : 'bg-white text-[#1E293B] border-amber-200 hover:bg-amber-50'
+                            }`}
+                          >
+                            {yg}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -266,7 +384,9 @@ export function BaselineTestModal({
                     Part 1 · Reading Comprehension (5 Qs)
                   </p>
                   <p className="mt-0.5">
-                    Story: “{test.passageTitle}” · Literal, Inference &amp; Vocabulary
+                    {test.usesMiniPassages
+                      ? '5 short 1–2 sentence mini-stories · Literal, Feeling Inference & Vocabulary'
+                      : `Story: “${test.passageTitle}” · Literal, Inference & Vocabulary`}
                   </p>
                 </div>
                 <div className="bg-white/90 border border-amber-200/80 rounded-xl p-3.5">
@@ -274,7 +394,9 @@ export function BaselineTestModal({
                     Part 2 · Grammar, Punctuation &amp; Spelling (8 Qs)
                   </p>
                   <p className="mt-0.5">
-                    Tense, punctuation, homophones, prefixes/suffixes &amp; spelling
+                    {speechSupported
+                      ? 'Includes Read Aloud buttons so comprehension/GPS can be checked separately from decoding.'
+                      : 'Tense, punctuation, homophones, prefixes/suffixes & spelling'}
                   </p>
                 </div>
               </div>
@@ -283,7 +405,7 @@ export function BaselineTestModal({
             <div className="flex items-center justify-between gap-3">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleCloseModal}
                 className="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:bg-amber-100/80 transition-colors cursor-pointer"
               >
                 Cancel
@@ -340,22 +462,77 @@ export function BaselineTestModal({
                   : 'max-w-2xl mx-auto space-y-5'
               }
             >
-              {/* Warm Cream Storybook Passage (visible during Part 1 Reading questions) */}
-              {currentQuestion.part === 'reading' && (
-                <article className="lg:col-span-5 bg-[#FFFBEB] border-2 border-amber-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-3">
-                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-amber-200/70">
-                    <h3 className="font-display text-lg font-bold text-[#1E293B]">
-                      {test.passageTitle}
-                    </h3>
-                    <span className="text-xs font-bold text-amber-900 bg-amber-100 px-2.5 py-0.5 rounded-full">
-                      {test.yearGroup} Story
-                    </span>
-                  </div>
-                  <p className="text-base sm:text-[17px] leading-[1.8] tracking-[0.01em] text-[#1E293B]">
-                    {test.passage}
-                  </p>
-                </article>
-              )}
+              {/* Warm Cream Storybook Passage or Mini-Passage (visible during Part 1 Reading questions) */}
+              {currentQuestion.part === 'reading' && (() => {
+                const displayPassage = currentQuestion.miniPassage ?? test.passage;
+                const passageHeading = currentQuestion.miniPassage
+                  ? `Short Story ${currentIndex + 1}`
+                  : test.passageTitle;
+                const passageSpeechKey = `passage-${currentQuestion.id}`;
+                const isSpeakingPassage = speakingKey === passageSpeechKey;
+
+                return (
+                  <article className="lg:col-span-5 bg-[#FFFBEB] border-2 border-amber-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-3">
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-amber-200/70 flex-wrap">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <h3 className="font-display text-lg font-bold text-[#1E293B] truncate">
+                          {passageHeading}
+                        </h3>
+                        <span className="text-[11px] font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-full shrink-0">
+                          {test.yearGroup === 'Foundation'
+                            ? 'Easier Start'
+                            : `${test.yearGroup} Story`}
+                        </span>
+                      </div>
+
+                      {speechSupported && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleToggleSpeech(
+                              passageSpeechKey,
+                              currentQuestion.miniPassage
+                                ? displayPassage
+                                : `${test.passageTitle}. ${displayPassage}`,
+                            )
+                          }
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer shrink-0 ${
+                            isSpeakingPassage
+                              ? 'bg-[#14532D] text-white border-[#14532D]'
+                              : 'bg-white text-[#14532D] border-emerald-300 hover:bg-emerald-50'
+                          }`}
+                          aria-label={
+                            isSpeakingPassage
+                              ? 'Stop reading passage aloud'
+                              : 'Read passage aloud'
+                          }
+                        >
+                          {isSpeakingPassage ? (
+                            <>
+                              <Square className="w-3.5 h-3.5 fill-current" />
+                              Stop
+                            </>
+                          ) : (
+                            <>
+                              <Volume2 className="w-3.5 h-3.5" />
+                              Read Aloud
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                    <p
+                      className={`${
+                        currentQuestion.miniPassage
+                          ? 'text-lg sm:text-xl leading-[1.85]'
+                          : 'text-base sm:text-[17px] leading-[1.8]'
+                      } tracking-[0.01em] text-[#1E293B]`}
+                    >
+                      {displayPassage}
+                    </p>
+                  </article>
+                );
+              })()}
 
               {/* Active Question + 4 Large Tap-Friendly Option Buttons */}
               <div
@@ -364,9 +541,48 @@ export function BaselineTestModal({
                   currentQuestion.part === 'reading' ? 'lg:col-span-7' : ''
                 } bg-[#FFFBEB] border-2 border-amber-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5 animate-card-reveal`}
               >
-                <h3 className="font-display text-xl sm:text-2xl font-bold text-[#1E293B] leading-snug">
-                  {currentQuestion.prompt}
-                </h3>
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="font-display text-xl sm:text-2xl font-bold text-[#1E293B] leading-snug whitespace-pre-line flex-1">
+                    {currentQuestion.prompt}
+                  </h3>
+                  {speechSupported && (() => {
+                    const qSpeechKey = `question-${currentQuestion.id}`;
+                    const isSpeakingQ = speakingKey === qSpeechKey;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleToggleSpeech(
+                            qSpeechKey,
+                            buildQuestionSpeechText(currentQuestion),
+                          )
+                        }
+                        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer shrink-0 mt-0.5 ${
+                          isSpeakingQ
+                            ? 'bg-[#14532D] text-white border-[#14532D]'
+                            : 'bg-white text-[#14532D] border-emerald-300 hover:bg-emerald-50'
+                        }`}
+                        aria-label={
+                          isSpeakingQ
+                            ? 'Stop reading question aloud'
+                            : 'Read question aloud'
+                        }
+                      >
+                        {isSpeakingQ ? (
+                          <>
+                            <Square className="w-3.5 h-3.5 fill-current" />
+                            Stop
+                          </>
+                        ) : (
+                          <>
+                            <Volume2 className="w-3.5 h-3.5" />
+                            Read Aloud
+                          </>
+                        )}
+                      </button>
+                    );
+                  })()}
+                </div>
 
                 <div className="space-y-3" role="radiogroup" aria-label={currentQuestion.prompt}>
                   {currentQuestion.options.map((option, optIdx) => {
@@ -410,7 +626,10 @@ export function BaselineTestModal({
             <div className="pt-3 border-t border-amber-200/80 flex items-center justify-between gap-3">
               <button
                 type="button"
-                onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
+                onClick={() => {
+                  stopSpeech();
+                  setCurrentIndex((prev) => Math.max(0, prev - 1));
+                }}
                 disabled={currentIndex === 0}
                 className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl text-base font-bold bg-white text-[#1E293B] border-2 border-slate-200 shadow-[0_3px_0_#cbd5e1] hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
               >
@@ -480,7 +699,7 @@ export function BaselineTestModal({
                 <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-100">
                   <div>
                     <p className="text-xs font-semibold text-[#166534]">
-                      Teacher Diagnostic Summary · {test.yearGroup} Quick-Check
+                      Teacher Diagnostic Summary · {test.levelLabel} Quick-Check
                     </p>
                     <h4 className="mt-0.5 font-display text-lg font-bold text-[#1E293B]">
                       {activePupil.name}{' '}
@@ -671,7 +890,7 @@ export function BaselineTestModal({
                 <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
                   <button
                     type="button"
-                    onClick={onClose}
+                    onClick={handleCloseModal}
                     className="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
                   >
                     Close Without Saving
