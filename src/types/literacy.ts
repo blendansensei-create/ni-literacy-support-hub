@@ -222,6 +222,21 @@ export interface MonthlyCheckinResult {
   flaggedStrands: LiteracyStrandName[];
 }
 
+export type HfwWordMark = 'known' | 'hesitated' | 'unknown';
+
+export interface HfwCheckRecord {
+  id: string;
+  date: string;
+  listName: WordListName;
+  band: HfwBand | 'All 100';
+  knownCount: number;
+  hesitatedCount: number;
+  unknownCount: number;
+  totalCount: number;
+  unknownWords: string[];
+  hesitatedWords?: string[];
+}
+
 export interface Pupil {
   id: string;
   code: string;
@@ -233,6 +248,7 @@ export interface Pupil {
   checkIns: PupilCheckIn[];
   tier: PupilTier;
   hfwProgress?: Record<string, HfwMasteryStatus>;
+  hfwChecks?: HfwCheckRecord[];
   inAppBaseline?: InAppBaselineResult;
   monthlyCheckins?: MonthlyCheckinResult[];
 }

@@ -83,3 +83,19 @@
   background-image: radial-gradient(rgba(30, 41, 59, 0.07) 1px, transparent 1px);
   background-size: 22px 22px;
 }
+
+/* Print-only isolation when printing a pupil story sheet */
+@media print {
+  body.printing-story-sheet #root {
+    display: none !important;
+  }
+  body.printing-story-sheet .printable-story-portal {
+    position: static !important;
+    inset: auto !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    display: block !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+}

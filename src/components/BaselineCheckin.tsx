@@ -53,6 +53,7 @@ interface BaselineCheckinProps {
     applySuggestedStrandsAndTier: boolean,
   ) => void;
   onSaveMonthlyCheckin: (pupilId: string, result: MonthlyCheckinResult) => void;
+  onCheckHfwForPupil: (pupilId: string) => void;
   onLoadDemoMode: () => void;
 }
 
@@ -468,6 +469,7 @@ export function BaselineCheckin({
   onBulkImport,
   onSaveInAppBaseline,
   onSaveMonthlyCheckin,
+  onCheckHfwForPupil,
   onLoadDemoMode,
 }: BaselineCheckinProps) {
   const [selectedGroupId, setSelectedGroupId] = useState<string>('all');
@@ -986,6 +988,30 @@ export function BaselineCheckin({
                     );
                   })()}
 
+                  {/* Latest HFW Check Pill (shown when at least one HFW check is saved) */}
+                  {pupil.hfwChecks && pupil.hfwChecks.length > 0 && (() => {
+                    const latestHfw = pupil.hfwChecks[pupil.hfwChecks.length - 1];
+                    const bandSuffix =
+                      latestHfw.band === 'All 100' ? '' : ` (${latestHfw.band})`;
+                    return (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-sky-50/70 border border-sky-200/80 px-3 py-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-mono-tabular font-bold text-sky-900">
+                          <ClipboardCheck className="w-3.5 h-3.5 text-sky-700 shrink-0" />
+                          <span>
+                            HFW: {latestHfw.knownCount}/{latestHfw.totalCount}{' '}
+                            <span className="font-sans font-semibold">
+                              {latestHfw.listName}
+                              {bandSuffix}
+                            </span>
+                          </span>
+                        </span>
+                        <span className="text-[11px] font-mono-tabular text-sky-700/80">
+                          {latestHfw.date}
+                        </span>
+                      </div>
+                    );
+                  })()}
+
                   {/* Weak Literacy Strands */}
                   <div>
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
@@ -1017,7 +1043,7 @@ export function BaselineCheckin({
                   </div>
                 </div>
 
-                {/* Card Footer: Quick-Check, Monthly Check-in & Edit Baseline */}
+                {/* Card Footer: Quick-Check, Monthly Check-in, Check HFW & Edit Baseline */}
                 <div className="pt-2.5 border-t border-slate-100 space-y-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <button
@@ -1035,6 +1061,14 @@ export function BaselineCheckin({
                     >
                       <Calendar className="w-3.5 h-3.5 text-[#166534]" />
                       Monthly Check-in
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onCheckHfwForPupil(pupil.id)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-sky-900 bg-sky-50 hover:bg-sky-100 border border-sky-200 transition-colors cursor-pointer"
+                    >
+                      <ClipboardCheck className="w-3.5 h-3.5 text-sky-700" />
+                      Check HFW
                     </button>
                   </div>
 

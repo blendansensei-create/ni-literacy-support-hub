@@ -25,6 +25,7 @@ interface ProgressProps {
   runningRecords: RunningRecordEntry[];
   isDemoMode: boolean;
   onGoToBaseline: () => void;
+  onCheckHfwForPupil?: (pupilId: string) => void;
   onLoadDemoMode: () => void;
 }
 
@@ -73,6 +74,7 @@ export function Progress({
   runningRecords,
   isDemoMode,
   onGoToBaseline,
+  onCheckHfwForPupil,
   onLoadDemoMode,
 }: ProgressProps) {
   const [selectedGroupId, setSelectedGroupId] = useState<string>('all');
@@ -611,7 +613,7 @@ export function Progress({
                         </td>
 
                         {/* HFW Mastery */}
-                        <td className="py-3.5 px-4 whitespace-nowrap min-w-[140px]">
+                        <td className="py-3.5 px-4 whitespace-nowrap min-w-[165px]">
                           <div className="font-mono-tabular text-xs font-bold text-[#1E293B]">
                             {hfw.mastered}{' '}
                             <span className="font-normal text-slate-500">/ 300</span>
@@ -625,6 +627,35 @@ export function Progress({
                           <div className="mt-1 text-[11px] text-slate-500 font-mono-tabular">
                             {hfw.recognises} rec · {hfw.learning} learning
                           </div>
+                          {pupil.hfwChecks && pupil.hfwChecks.length > 0 && (() => {
+                            const latestHfw = pupil.hfwChecks[pupil.hfwChecks.length - 1];
+                            const bandTag =
+                              latestHfw.band === 'All 100' ? '' : ` (${latestHfw.band})`;
+                            return (
+                              <div className="mt-1.5">
+                                <span
+                                  title={`Checked ${latestHfw.date}`}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-50 text-sky-900 border border-sky-200/80 font-mono-tabular"
+                                >
+                                  HFW: {latestHfw.knownCount}/{latestHfw.totalCount}{' '}
+                                  <span className="font-sans">
+                                    {latestHfw.listName}
+                                    {bandTag}
+                                  </span>
+                                </span>
+                              </div>
+                            );
+                          })()}
+                          {onCheckHfwForPupil && (
+                            <button
+                              type="button"
+                              onClick={() => onCheckHfwForPupil(pupil.id)}
+                              className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#166534] hover:underline cursor-pointer"
+                            >
+                              <ClipboardCheck className="w-3 h-3" />
+                              Check HFW
+                            </button>
+                          )}
                         </td>
 
                         {/* Latest Running Record */}

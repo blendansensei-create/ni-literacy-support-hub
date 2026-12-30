@@ -9,15 +9,19 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  ClipboardCheck,
   Eye,
   EyeOff,
+  Minus,
+  Printer,
+  RotateCcw,
   Save,
   TrendingDown,
   TrendingUp,
-  Minus,
   X,
   XCircle,
 } from 'lucide-react';
+import { PrintableStorySheet } from './PrintableStorySheet';
 import {
   MONTHLY_SET_KEYS,
   getDefaultMonthLabel,
@@ -45,6 +49,7 @@ interface MonthlyCheckinModalProps {
 }
 
 type ModalStage = 'setup' | 'quiz' | 'complete';
+type ModalViewMode = 'pupil' | 'teacher';
 
 const YEAR_GROUPS: YearGroup[] = ['P4', 'P5', 'P6', 'P7'];
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
@@ -82,11 +87,14 @@ export function MonthlyCheckinModal({
   const [monthLabel, setMonthLabel] = useState<string>(() =>
     getDefaultMonthLabel(),
   );
+  const [viewMode, setViewMode] = useState<ModalViewMode>('pupil');
   const [stage, setStage] = useState<ModalStage>('setup');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [showTeacherResults, setShowTeacherResults] = useState(false);
   const [showQuestionReview, setShowQuestionReview] = useState(false);
+  const [showAnswerKey, setShowAnswerKey] = useState(true);
+  const [isPrintSheetOpen, setIsPrintSheetOpen] = useState(false);
 
   const selectedPupil = useMemo(
     () => pupils.find((p) => p.id === selectedPupilId) ?? null,
@@ -116,10 +124,11 @@ export function MonthlyCheckinModal({
     [questions, answers],
   );
 
-  const result = useMemo<MonthlyCheckinResult | null>(() => {
-    if (stage !== 'complete') return null;
-    return scoreMonthlyCheckin(activeSet, answers, monthLabel);
-  }, [stage, activeSet, answers, monthLabel]);
+  const liveResult = useMemo<MonthlyCheckinResult>(
+    () => scoreMonthlyCheckin(activeSet, answers, monthLabel),
+    [activeSet, answers, monthLabel],
+  );
+  const result = stage === 'complete' ? liveResult : null;
 
   const comparisonTarget = useMemo(() => {
     if (!selectedPupil) return null;
@@ -144,6 +153,8 @@ export function MonthlyCheckinModal({
 
   const handlePupilChange = (nextId: string) => {
     setSelectedPupilId(nextId);
+    setAnswers({});
+    setCurrentIndex(0);
     const nextPupil = pupils.find((p) => p.id === nextId) ?? null;
     const nextYear =
       (nextPupil && groupMap.get(nextPupil.groupId)?.yearGroup) ?? selectedYear;
@@ -154,6 +165,26 @@ export function MonthlyCheckinModal({
   const handleYearChange = (nextYear: YearGroup) => {
     setSelectedYear(nextYear);
     setSelectedSetKey(getNextRecommendedSetKey(selectedPupil, nextYear));
+    setAnswers({});
+    setCurrentIndex(0);
+  };
+
+  const handleSetKeyChange = (nextKey: MonthlyCheckinSetKey) => {
+    if (nextKey === selectedSetKey) return;
+    setSelectedSetKey(nextKey);
+    setAnswers({});
+    setCurrentIndex(0);
+  };
+
+  const handleTeacherMarkOption = (questionId: string, optionIdx: number) => {
+    setAnswers((prev) => {
+      if (prev[questionId] === optionIdx) {
+        const next = { ...prev };
+        delete next[questionId];
+        return next;
+      }
+      return { ...prev, [questionId]: optionIdx };
+    });
   };
 
   const handleStartCheckin = () => {
@@ -187,57 +218,472 @@ export function MonthlyCheckinModal({
   };
 
   const handleSave = () => {
-    if (!selectedPupil || !result) return;
-    onSaveMonthlyCheckin(selectedPupil.id, result);
+    if (!selectedPupil) return;
+    onSaveMonthlyCheckin(selectedPupil.id, liveResult);
   };
 
   const progressPct = Math.round(((currentIndex + 1) / totalQuestions) * 100);
   const currentAnswer = answers[currentQuestion.id];
   const isReadingQuestion = currentQuestion.part === 'reading';
+  const isTeacherMode = viewMode === 'teacher';
+  const liveReadingPct = Math.round(
+    (liveResult.readingScore / Math.max(1, liveResult.readingTotal)) * 100,
+  );
+  const liveGpsPct = Math.round(
+    (liveResult.gpsScore / Math.max(1, liveResult.gpsTotal)) * 100,
+  );
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-[2px] p-3 sm:p-5 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-[2px] p-2 sm:p-3 overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-labelledby="monthly-checkin-modal-title"
     >
-      <div className="w-full max-w-4xl rounded-3xl bg-[#FFFBEB] border-2 border-amber-200/90 shadow-2xl overflow-hidden flex flex-col max-h-[94vh] text-[#1E293B] font-storybook">
+      <div
+        className={`w-full max-w-5xl h-[90vh] rounded-[24px] border-2 shadow-2xl overflow-hidden flex flex-col text-[#1E293B] ${
+          isTeacherMode
+            ? 'bg-slate-50 border-slate-300 font-sans'
+            : 'bg-[#FFFBEB] border-amber-200/90 font-storybook'
+        }`}
+      >
         {/* Top Bar */}
-        <header className="px-5 sm:px-7 py-4 bg-[#FEF9E7] border-b border-amber-200/80 flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-amber-100 border border-amber-300/80 text-amber-900 flex items-center justify-center shrink-0">
-              <Calendar className="w-5 h-5" />
+        <header
+          className={`px-4 sm:px-6 py-2.5 sm:py-3 border-b flex flex-wrap items-center justify-between gap-2.5 shrink-0 ${
+            isTeacherMode
+              ? 'bg-white border-slate-200'
+              : 'bg-[#FEF9E7] border-amber-200/80'
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div
+              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center shrink-0 ${
+                isTeacherMode
+                  ? 'bg-emerald-50 border-emerald-200 text-[#14532D]'
+                  : 'bg-amber-100 border-amber-300/80 text-amber-900'
+              }`}
+            >
+              {isTeacherMode ? (
+                <ClipboardCheck className="w-4 h-4" />
+              ) : (
+                <Calendar className="w-4 h-4" />
+              )}
             </div>
             <div className="min-w-0">
               <h2
                 id="monthly-checkin-modal-title"
-                className="text-base sm:text-lg font-extrabold text-[#1E293B] truncate"
+                className="font-display text-sm sm:text-base font-bold text-[#1E293B] truncate"
               >
-                {stage === 'setup'
-                  ? 'Monthly Literacy Check-in'
-                  : `${activeSet.title} · ${monthLabel.trim() || getDefaultMonthLabel()}`}
+                {isTeacherMode
+                  ? `${activeSet.title} · Teacher Mark Mode`
+                  : stage === 'setup'
+                    ? 'Monthly Literacy Check-in'
+                    : `${activeSet.title} · ${monthLabel.trim() || getDefaultMonthLabel()}`}
               </h2>
-              <p className="text-xs text-slate-600 truncate">
+              <p className="text-[11px] sm:text-xs text-slate-600 truncate">
                 {selectedPupil
-                  ? `${selectedPupil.name} (${selectedPupil.code}) · 100% Offline`
+                  ? `${selectedPupil.name} (${selectedPupil.code}) · ${monthLabel.trim() || getDefaultMonthLabel()} · 100% Offline`
                   : 'Short 7-question progress check · 100% Offline'}
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close Monthly Check-in"
-            className="p-2 rounded-xl text-slate-500 hover:text-[#1E293B] hover:bg-amber-100/80 transition-colors cursor-pointer shrink-0"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Pupil Mode / Teacher Mark Mode Toggle Pill */}
+            <div
+              className={`inline-flex items-center rounded-xl p-0.5 border text-xs font-bold font-sans ${
+                isTeacherMode
+                  ? 'bg-slate-100 border-slate-200'
+                  : 'bg-amber-100/80 border-amber-200/90'
+              }`}
+              role="group"
+              aria-label="Switch between Pupil Mode and Teacher Mark Mode"
+            >
+              <button
+                type="button"
+                onClick={() => setViewMode('pupil')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-all cursor-pointer ${
+                  !isTeacherMode
+                    ? 'bg-white text-[#14532D] shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                Pupil Mode
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('teacher')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-all cursor-pointer ${
+                  isTeacherMode
+                    ? 'bg-[#14532D] text-white shadow-xs'
+                    : 'text-slate-700 hover:text-[#14532D]'
+                }`}
+              >
+                <ClipboardCheck className="w-3.5 h-3.5" />
+                Teacher Mark Mode
+              </button>
+            </div>
+
+            {/* Print Story Button (Accessible in Both Modes) */}
+            <button
+              type="button"
+              onClick={() => setIsPrintSheetOpen(true)}
+              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold font-sans border transition-colors cursor-pointer shrink-0 ${
+                isTeacherMode
+                  ? 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100 hover:text-[#14532D]'
+                  : 'bg-white text-[#14532D] border-amber-300 hover:bg-amber-50'
+              }`}
+            >
+              <Printer className="w-3.5 h-3.5" />
+              Print Story
+            </button>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Monthly Check-in"
+              className={`p-1.5 sm:p-2 rounded-xl text-slate-500 hover:text-[#1E293B] transition-colors cursor-pointer shrink-0 ${
+                isTeacherMode ? 'hover:bg-slate-100' : 'hover:bg-amber-100/80'
+              }`}
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </header>
 
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 sm:px-7 py-6">
+        {/* ================================================================= */}
+        {/* TEACHER MARK MODE: PAPER-TO-SCREEN QUICK ENTRY (Q1-Q7)            */}
+        {/* ================================================================= */}
+        {isTeacherMode && (
+          <>
+            {/* Compact Teacher Controls Strip */}
+            <div className="px-4 sm:px-6 py-2.5 bg-slate-100/90 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
+                {pupils.length > 0 && (
+                  <select
+                    aria-label="Select pupil for Monthly Check-in marking"
+                    value={selectedPupilId}
+                    onChange={(e) => handlePupilChange(e.target.value)}
+                    className="px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-lg text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+                  >
+                    {pupils.map((p) => {
+                      const g = groupMap.get(p.groupId);
+                      return (
+                        <option key={p.id} value={p.id}>
+                          {p.name} ({p.code}) · {g?.yearGroup ?? 'P5'}
+                        </option>
+                      );
+                    })}
+                  </select>
+                )}
+
+                <div className="inline-flex items-center rounded-lg bg-white border border-slate-200 p-0.5 text-[11px] font-bold">
+                  {YEAR_GROUPS.map((yg) => (
+                    <button
+                      key={yg}
+                      type="button"
+                      onClick={() => handleYearChange(yg)}
+                      className={`px-2 py-1 rounded-md transition-colors cursor-pointer ${
+                        selectedYear === yg
+                          ? 'bg-[#14532D] text-white'
+                          : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      {yg}
+                    </button>
+                  ))}
+                </div>
+
+                <select
+                  aria-label="Select rotating check-in set"
+                  value={selectedSetKey}
+                  onChange={(e) =>
+                    handleSetKeyChange(e.target.value as MonthlyCheckinSetKey)
+                  }
+                  className="px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-lg text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+                >
+                  {MONTHLY_SET_KEYS.map((key) => {
+                    const candidate = getMonthlyCheckinSet(selectedYear, key);
+                    const done = completedSetKeysForYear.has(key);
+                    return (
+                      <option key={key} value={key}>
+                        {candidate.setLabel} ({done ? 'Done' : 'Fresh'})
+                      </option>
+                    );
+                  })}
+                </select>
+
+                <input
+                  type="text"
+                  aria-label="Month label"
+                  value={monthLabel}
+                  onChange={(e) => setMonthLabel(e.target.value)}
+                  placeholder="Month label"
+                  className="w-32 px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-lg text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+                />
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAnswerKey((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                    showAnswerKey
+                      ? 'bg-emerald-50 text-[#14532D] border-emerald-200 hover:bg-emerald-100/70'
+                      : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
+                  }`}
+                >
+                  {showAnswerKey ? (
+                    <>
+                      <Eye className="w-3.5 h-3.5" />
+                      Hide Answer Key
+                    </>
+                  ) : (
+                    <>
+                      <EyeOff className="w-3.5 h-3.5" />
+                      Show Answer Key
+                    </>
+                  )}
+                </button>
+
+                {answeredCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setAnswers({})}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-300 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Scrollable Compact Q1-Q7 Marking Checklist */}
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-3 space-y-2">
+              {!selectedPupil ? (
+                <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-sm font-semibold text-rose-700">
+                  Add a pupil first before recording a Monthly Check-in.
+                </div>
+              ) : (
+                questions.map((q, idx) => {
+                  const selectedOpt = answers[q.id];
+                  const isReading = q.part === 'reading';
+                  const tagText = isReading
+                    ? `Reading · ${q.skill ?? 'Comp'}`
+                    : `GPS · ${q.gpsTopic ?? 'Grammar'}`;
+
+                  return (
+                    <div
+                      key={q.id}
+                      className={`rounded-xl border px-3.5 py-2.5 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors ${
+                        selectedOpt !== undefined
+                          ? 'border-slate-300 shadow-2xs'
+                          : 'border-slate-200/90'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-mono-tabular text-xs font-extrabold text-[#14532D] bg-emerald-50 border border-emerald-200/80 px-1.5 py-0.5 rounded-md">
+                            Q{idx + 1}
+                          </span>
+                          <span
+                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border ${
+                              isReading
+                                ? 'bg-sky-50 text-sky-800 border-sky-200/80'
+                                : 'bg-amber-50 text-amber-900 border-amber-200/80'
+                            }`}
+                          >
+                            {tagText}
+                          </span>
+                          {showAnswerKey && selectedOpt !== undefined && (
+                            <span
+                              className={`text-[11px] font-bold ${
+                                selectedOpt === q.correctIndex
+                                  ? 'text-emerald-700'
+                                  : 'text-rose-600'
+                              }`}
+                            >
+                              {selectedOpt === q.correctIndex
+                                ? 'Correct'
+                                : `Key: ${OPTION_LETTERS[q.correctIndex]}`}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs sm:text-[13px] font-semibold text-[#1E293B] leading-snug">
+                          {q.prompt.replace(/\n+/g, ' — ')}
+                        </p>
+                        <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
+                          {q.options.map((optText, optIdx) => {
+                            const isChosen = selectedOpt === optIdx;
+                            const isKey = showAnswerKey && q.correctIndex === optIdx;
+                            return (
+                              <span
+                                key={optIdx}
+                                className={`${
+                                  isChosen
+                                    ? 'font-bold text-[#1E293B]'
+                                    : isKey
+                                      ? 'font-semibold text-emerald-700'
+                                      : ''
+                                }`}
+                              >
+                                <strong className="font-mono-tabular">
+                                  {OPTION_LETTERS[optIdx]}:
+                                </strong>{' '}
+                                {optText}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Large Tap-Friendly A / B / C / D Buttons */}
+                      <div
+                        className="grid grid-cols-4 gap-1.5 shrink-0"
+                        role="radiogroup"
+                        aria-label={`Mark answer for question ${idx + 1}`}
+                      >
+                        {OPTION_LETTERS.map((letter, optIdx) => {
+                          const isSelected = selectedOpt === optIdx;
+                          const isCorrectKey = q.correctIndex === optIdx;
+                          let btnClasses =
+                            'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 hover:border-slate-300';
+
+                          if (isSelected) {
+                            if (showAnswerKey) {
+                              btnClasses = isCorrectKey
+                                ? 'bg-[#14532D] text-white border-[#14532D] shadow-xs'
+                                : 'bg-rose-600 text-white border-rose-600 shadow-xs';
+                            } else {
+                              btnClasses =
+                                'bg-[#14532D] text-white border-[#14532D] shadow-xs';
+                            }
+                          } else if (showAnswerKey && isCorrectKey) {
+                            btnClasses =
+                              'bg-emerald-50/70 text-[#14532D] border-emerald-300 hover:bg-emerald-100/70';
+                          }
+
+                          return (
+                            <button
+                              key={letter}
+                              type="button"
+                              role="radio"
+                              aria-checked={isSelected}
+                              title={`${letter}: ${q.options[optIdx]}`}
+                              onClick={() => handleTeacherMarkOption(q.id, optIdx)}
+                              className={`relative w-11 h-10 rounded-xl border-2 font-mono-tabular text-sm font-extrabold flex items-center justify-center transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14532D] ${btnClasses}`}
+                            >
+                              {letter}
+                              {showAnswerKey && isCorrectKey && !isSelected && (
+                                <span
+                                  className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-600"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Pinned Live Summary & Save Footer */}
+            <div className="px-4 sm:px-6 py-3 bg-white border-t border-slate-200 shrink-0 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2 font-mono-tabular text-xs">
+                  <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold border border-slate-200">
+                    Marked: {answeredCount}/{totalQuestions}
+                  </span>
+                  <span
+                    className={`px-2.5 py-1 rounded-lg font-bold border ${
+                      liveReadingPct < 70 && answeredCount > 0
+                        ? 'bg-rose-50 text-rose-800 border-rose-200'
+                        : 'bg-slate-50 text-[#1E293B] border-slate-200'
+                    }`}
+                  >
+                    Reading: {liveResult.readingScore}/{liveResult.readingTotal} ({liveReadingPct}%)
+                  </span>
+                  <span
+                    className={`px-2.5 py-1 rounded-lg font-bold border ${
+                      liveGpsPct < 70 && answeredCount > 0
+                        ? 'bg-rose-50 text-rose-800 border-rose-200'
+                        : 'bg-slate-50 text-[#1E293B] border-slate-200'
+                    }`}
+                  >
+                    GPS: {liveResult.gpsScore}/{liveResult.gpsTotal} ({liveGpsPct}%)
+                  </span>
+                  <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-[#14532D] font-extrabold border border-emerald-200 inline-flex items-center gap-1.5">
+                    <span>
+                      Total: {liveResult.totalPercent}% ({liveResult.totalScore}/
+                      {liveResult.totalQuestions})
+                    </span>
+                    {comparisonTarget && answeredCount > 0 && (
+                      <span className="text-[11px] font-semibold text-slate-600">
+                        (vs {comparisonTarget.percent}%)
+                      </span>
+                    )}
+                  </span>
+                </div>
+
+                {/* Live Suggested Weak Strands */}
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  <span className="font-semibold text-slate-500">Weak Strands:</span>
+                  {answeredCount === 0 ? (
+                    <span className="text-slate-400">Tap answers above</span>
+                  ) : liveResult.flaggedStrands.length === 0 ? (
+                    <span className="font-semibold text-[#166534] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                      None (&ge;70%)
+                    </span>
+                  ) : (
+                    liveResult.flaggedStrands.map((strandName) => {
+                      const def = getStrandDefinition(strandName);
+                      return (
+                        <span
+                          key={strandName}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold border ${def.teacherSoftBg} ${def.teacherText} ${def.teacherBorder}`}
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${def.teacherDot}`} />
+                          {def.shortName}
+                        </span>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1.5 border-t border-slate-100">
+                <p className="text-xs text-slate-500">
+                  Appends to monthly history — existing PTE &amp; earlier check-in scores stay untouched.
+                </p>
+                <div className="flex items-center gap-2">
+                  {answeredCount > 0 && answeredCount < totalQuestions && (
+                    <span className="text-[11px] font-semibold text-amber-700 font-mono-tabular">
+                      {totalQuestions - answeredCount} unmarked
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    disabled={!selectedPupil || answeredCount === 0}
+                    onClick={handleSave}
+                    className="inline-flex items-center gap-2 px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#14532D] text-white hover:bg-[#166534] disabled:opacity-45 disabled:cursor-not-allowed transition-colors shadow-xs cursor-pointer"
+                  >
+                    <Save className="w-4 h-4" />
+                    Save Monthly Check-in
+                  </button>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Body (Pupil Mode) */}
+        {!isTeacherMode && (
+          <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-7 py-6">
           {/* STAGE 1: SETUP */}
           {stage === 'setup' && (
             <div className="max-w-2xl mx-auto space-y-6">
@@ -322,7 +768,7 @@ export function MonthlyCheckinModal({
                       id="monthly-set-select"
                       value={selectedSetKey}
                       onChange={(e) =>
-                        setSelectedSetKey(e.target.value as MonthlyCheckinSetKey)
+                        handleSetKeyChange(e.target.value as MonthlyCheckinSetKey)
                       }
                       className="w-full px-3.5 py-2.5 text-sm font-bold bg-[#FFFBEB] border-2 border-amber-200 rounded-2xl text-[#1E293B] focus:outline-none focus:border-[#166534]"
                     >
@@ -780,8 +1226,21 @@ export function MonthlyCheckinModal({
               )}
             </div>
           )}
-        </div>
+          </div>
+        )}
       </div>
+
+      {/* Clean Printable Pupil Sheet Portal */}
+      <PrintableStorySheet
+        isOpen={isPrintSheetOpen}
+        title={`${activeSet.title} (${monthLabel.trim() || getDefaultMonthLabel()})`}
+        subtitle={`${activeSet.yearGroup} · ${activeSet.setLabel} · Mini Reading (3 Qs) & GPS (4 Qs)`}
+        passageTitle={activeSet.passageTitle}
+        passage={activeSet.passage}
+        questions={questions}
+        onClose={() => setIsPrintSheetOpen(false)}
+        onSwitchToTeacherMark={() => setViewMode('teacher')}
+      />
     </div>
   );
 }

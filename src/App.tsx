@@ -7,7 +7,11 @@ import {
   BulkBaselineImportItem,
 } from './components/BaselineCheckin';
 import { Header } from './components/Header';
-import { HfwTab, ProjectorDeckPayload } from './components/HfwTab';
+import {
+  HfwTab,
+  HfwTabMode,
+  ProjectorDeckPayload,
+} from './components/HfwTab';
 import {
   LessonProjector,
   ProjectorViewMode,
@@ -48,6 +52,9 @@ import {
 import {
   Group,
   HfwBand,
+  HfwCheckRecord,
+  HfwMasteryStatus,
+  HfwWordMark,
   HighFrequencyWord,
   InAppBaselineResult,
   LessonPlan,
@@ -100,6 +107,11 @@ export default function App() {
   const [activeProjectorPlanId, setActiveProjectorPlanId] = useState<
     string | null
   >(null);
+
+  // HFW Check-in deep-link state (when jumping from Baseline Check-in or Progress)
+  const [hfwMode, setHfwMode] = useState<HfwTabMode>('bank');
+  const [hfwCheckPupilId, setHfwCheckPupilId] = useState<string | null>(null);
+  const [hfwNavNonce, setHfwNavNonce] = useState(0);
 
   // Modals, local API key, Hub Entry Passcode, and Kiosk PIN lock
   const [appPin, setAppPin] = useState<string>(() => getStoredAppPin());
@@ -574,6 +586,49 @@ export default function App() {
     );
   };
 
+  const handleSaveHfwCheck = (
+    pupilId: string,
+    check: HfwCheckRecord,
+    wordMarks: Record<string, HfwWordMark>,
+  ) => {
+    const targetPupil = hubData.pupils.find((p) => p.id === pupilId);
+    const markToMastery = (mark: HfwWordMark): HfwMasteryStatus => {
+      if (mark === 'known') return 'mastered';
+      if (mark === 'hesitated') return 'recognises';
+      return 'learning';
+    };
+
+    setHubData((prev) => ({
+      ...prev,
+      pupils: prev.pupils.map((pupil) => {
+        if (pupil.id !== pupilId) return pupil;
+        const nextProgress: Record<string, HfwMasteryStatus> = {
+          ...(pupil.hfwProgress ?? {}),
+        };
+        for (const [wordId, mark] of Object.entries(wordMarks)) {
+          nextProgress[wordId] = markToMastery(mark);
+        }
+        return {
+          ...pupil,
+          hfwProgress: nextProgress,
+          hfwChecks: [...(pupil.hfwChecks ?? []), check],
+        };
+      }),
+    }));
+
+    const bandText = check.band === 'All 100' ? '' : ` (${check.band})`;
+    setToastMessage(
+      `Saved HFW Check for ${targetPupil?.name ?? 'pupil'} (${check.knownCount}/${check.totalCount} known · ${check.listName}${bandText}).`,
+    );
+  };
+
+  const handleJumpToHfwCheck = (pupilId: string) => {
+    setHfwMode('check');
+    setHfwCheckPupilId(pupilId);
+    setHfwNavNonce((n) => n + 1);
+    setActiveTab('hfw');
+  };
+
   const handleSaveLessonPlan = (plan: LessonPlan) => {
     setHubData((prev) => {
       const exists = prev.lessonPlans.some((p) => p.id === plan.id);
@@ -779,15 +834,25 @@ export default function App() {
             onBulkImport={handleBulkImportBaselines}
             onSaveInAppBaseline={handleSaveInAppBaseline}
             onSaveMonthlyCheckin={handleSaveMonthlyCheckin}
+            onCheckHfwForPupil={handleJumpToHfwCheck}
             onLoadDemoMode={() => switchMode('demo')}
           />
         ) : activeTab === 'hfw' ? (
           <HfwTab
             words={hubData.hfwWords}
+            groups={hubData.groups}
+            pupils={hubData.pupils}
+            isDemoMode={workspaceMode === 'demo'}
+            initialMode={hfwMode}
+            preselectedPupilId={hfwCheckPupilId}
+            navNonce={hfwNavNonce}
             projectorDeckIds={projectorDeckIds}
             onAddWord={handleAddWord}
             onDeleteWord={handleDeleteWord}
             onSendToProjector={handleSendToProjector}
+            onSaveHfwCheck={handleSaveHfwCheck}
+            onGoToBaseline={() => setActiveTab('baseline')}
+            onLoadDemoMode={() => switchMode('demo')}
           />
         ) : activeTab === 'running-record' ? (
           <RunningRecord
@@ -841,6 +906,7 @@ export default function App() {
             runningRecords={hubData.runningRecords ?? []}
             isDemoMode={workspaceMode === 'demo'}
             onGoToBaseline={() => setActiveTab('baseline')}
+            onCheckHfwForPupil={handleJumpToHfwCheck}
             onLoadDemoMode={() => switchMode('demo')}
           />
         ) : activeTab === 'teacher-log' ? (

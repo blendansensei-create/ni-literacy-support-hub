@@ -248,10 +248,10 @@ export const BASELINE_TESTS: Record<BaselineLevel, BaselineYearTest> = {
     title: 'Primary 4 Literacy Baseline Quick-Check',
     passageTitle: 'The Lost Lunchbox',
     passage: [
-      'On Tuesday morning, Finn walked quickly through the school gate with his green bag on his back. When the bell rang for break, he looked inside his bag for his red lunchbox, but it was gone!',
-      'Finn looked sad and checked under his coat peg in the hallway. Nothing was there.',
-      'Just then, Mrs Brady came past holding a bright red box with a football sticker on the lid. "Did someone drop this by the bike shed?" she asked.',
-      'Finn smiled brightly and jumped up and down. "That is mine!" he said. He saw the zip on his bag was wide open, so he promised to always shut it before walking to school.',
+      'On Tuesday morning, Finn walked quickly through the school gate with his green bag on his back. At break time, he looked inside his bag for his red lunchbox, but it was gone!',
+      'Finn felt sad and checked under his coat peg in the hall. Nothing was there.',
+      'Just then, Mrs Brady came past holding a red box with a football sticker on the lid. "Did someone drop this by the bike shed?" she asked.',
+      'Finn smiled widely and jumped up and down. "That is mine!" he said. He saw his bag was open, so he promised to always shut his zip before school.',
     ].join('\n\n'),
     questions: [
       // Part 1: Reading Comprehension (5 questions)
@@ -296,7 +296,7 @@ export const BASELINE_TESTS: Record<BaselineLevel, BaselineYearTest> = {
         correctIndex: 1,
         strand: 'Reading (Comprehension & Inference)',
         teacherExplanation:
-          'Accessible inference from concrete clues: Finn "smiled brightly and jumped up and down", showing he felt happy and glad.',
+          'Accessible inference from concrete clues: Finn "smiled widely and jumped up and down", showing he felt happy and glad.',
       },
       {
         id: 'p4-r4',
@@ -328,7 +328,7 @@ export const BASELINE_TESTS: Record<BaselineLevel, BaselineYearTest> = {
         correctIndex: 0,
         strand: 'Reading (Comprehension & Inference)',
         teacherExplanation:
-          'Concrete cause-and-effect inference: Finn saw "the zip on his bag was wide open" and promised to always shut it.',
+          'Concrete cause-and-effect inference: Finn saw his bag was open and promised to always "shut his zip" before school.',
       },
 
       // Part 2: GPS (8 questions)
