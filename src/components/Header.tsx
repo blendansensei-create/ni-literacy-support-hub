@@ -15,17 +15,11 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { APP_VERSION, WorkspaceMode } from '../lib/storage';
-import { Group, Pupil, TabId } from '../types/literacy';
+import { TabId } from '../types/literacy';
 
 interface HeaderProps {
   activeTab: TabId;
   onSelectTab: (tab: TabId) => void;
-  groups: Group[];
-  pupils: Pupil[];
-  selectedGroupId: string;
-  selectedPupilId: string;
-  onSelectGroupId: (groupId: string) => void;
-  onSelectPupilId: (pupilId: string) => void;
   workspaceMode: WorkspaceMode;
   onToggleDemoMode: () => void;
   onExitDemoMode: () => void;
@@ -82,12 +76,6 @@ const SECONDARY_TABS: Array<{ id: TabId; label: string }> = [
 export function Header({
   activeTab,
   onSelectTab,
-  groups,
-  pupils,
-  selectedGroupId,
-  selectedPupilId,
-  onSelectGroupId,
-  onSelectPupilId,
   workspaceMode,
   onToggleDemoMode,
   onExitDemoMode,
@@ -128,11 +116,6 @@ export function Header({
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [settingsOpen]);
-
-  const activeGroup =
-    groups.find((g) => g.id === selectedGroupId) ?? groups[0] ?? null;
-  const activePupil =
-    pupils.find((p) => p.id === selectedPupilId) ?? pupils[0] ?? null;
 
   return (
     <div className="sticky top-0 z-30 bg-white border-b border-slate-200/90">
@@ -197,51 +180,7 @@ export function Header({
             </span>
           </button>
 
-          {/* Zone 2: Active Group / Pupil Quick-Switcher */}
-          {pupils.length > 0 && (
-            <div className="hidden md:flex items-center gap-2 min-w-0">
-              {groups.length > 0 && (
-                <select
-                  aria-label="Quick-switch active group"
-                  value={activeGroup?.id ?? ''}
-                  onChange={(e) => onSelectGroupId(e.target.value)}
-                  className={`max-w-[200px] px-2.5 py-1.5 text-xs font-semibold rounded-lg border truncate cursor-pointer focus:outline-none focus:ring-2 ${
-                    isPupilView
-                      ? 'bg-white text-slate-800 border-amber-300 focus:ring-emerald-600/30'
-                      : 'bg-white/12 text-white border-white/20 hover:bg-white/18 focus:ring-white/40 [&>option]:text-slate-900'
-                  }`}
-                >
-                  {groups.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.name} ({g.yearGroup})
-                    </option>
-                  ))}
-                </select>
-              )}
-
-              <select
-                aria-label="Quick-switch active pupil"
-                value={activePupil?.id ?? ''}
-                onChange={(e) => onSelectPupilId(e.target.value)}
-                className={`max-w-[210px] px-2.5 py-1.5 text-xs font-semibold rounded-lg border truncate cursor-pointer focus:outline-none focus:ring-2 ${
-                  isPupilView
-                    ? 'bg-white text-[#14532D] border-amber-300 focus:ring-emerald-600/30'
-                    : 'bg-white/12 text-white border-white/20 hover:bg-white/18 focus:ring-white/40 [&>option]:text-slate-900'
-                }`}
-              >
-                {pupils.map((p) => {
-                  const grp = groups.find((g) => g.id === p.groupId);
-                  return (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.code}){grp ? ` · ${grp.yearGroup}` : ''}
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
-          )}
-
-          {/* Zone 3: Single Settings Gear Dropdown */}
+          {/* Zone 2: Single Settings Gear Dropdown */}
           <div className="relative shrink-0" ref={settingsRef}>
             <button
               type="button"

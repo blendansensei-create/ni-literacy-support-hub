@@ -825,12 +825,6 @@ export default function App() {
           setActiveTab(tab);
         }}
         workspaceMode={workspaceMode}
-        groups={hubData.groups}
-        pupils={hubData.pupils}
-        selectedGroupId={selectedGroupId}
-        selectedPupilId={selectedPupilId}
-        onSelectGroupId={handleSelectGroupId}
-        onSelectPupilId={handleSelectPupilId}
         onToggleDemoMode={handleToggleDemoMode}
         onExitDemoMode={() => switchMode('real')}
         onOpenWhatsNew={() => setIsWhatsNewOpen(true)}
@@ -845,23 +839,14 @@ export default function App() {
       <main className="flex-1">
         {activeTab === 'home' ? (
           <HomeLaunchpad
-            groups={hubData.groups}
-            pupils={hubData.pupils}
-            runningRecords={hubData.runningRecords ?? []}
-            activeGroupId={selectedGroupId}
-            activePupilId={selectedPupilId}
-            isDemoMode={workspaceMode === 'demo'}
-            onSelectGroupId={handleSelectGroupId}
-            onSelectPupilId={handleSelectPupilId}
             onStartLessonProjector={() => {
               setProjectorViewMode('lesson-board');
               setActiveTab('projector');
             }}
             onOpenBaselineChecks={() => setActiveTab('baseline')}
-            onStartHfwFlashCheck={(pupilId) => handleJumpToHfwCheck(pupilId)}
+            onStartHfwFlashCheck={() => handleJumpToHfwCheck()}
             onOpenRunningRecord={() => setActiveTab('running-record')}
             onNavigateTab={(tab) => setActiveTab(tab)}
-            onLoadDemoMode={() => switchMode('demo')}
           />
         ) : activeTab === 'planner' ? (
           <Planner
